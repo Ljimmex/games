@@ -33,7 +33,7 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [x] **ENV-01 — Inicjalizacja repozytorium i CMake** `P0` · *Sesja 01* ✅ 29.11.2026
   - **Zakres:** Utwórz strukturę katalogów (`app/`, `engine/platform/`, `engine/render/`, `engine/scene/`, `sim/hill/`, `sim/physics/`, `sim/competition/`, `sim/career/`, `data/`, `tools/`, `tests/`), `CMakeLists.txt`, `CMakePresets.json` (Debug/Release), manifest zależności z zablokowanymi wersjami (`vcpkg`: SDL3, Vulkan-Hpp, VMA, GLM, fastgltf, stb, miniaudio, nlohmann-json, sqlite3, Catch2, Dear ImGui), `.gitignore` i CI (Windows + Linux).
   - **DoD:** `cmake -S . -B build -G Ninja` i `ctest` przechodzą z pustym testem `ski_sim` na Windows i Linux (lub w CI).
-- [ ] **PLAT-01 — Okno SDL3 i pętla główna (`AppLoop`)** `P0` · *Zależy od: ENV-01* · *Sesja 02*
+- [x] **PLAT-01 — Okno SDL3 i pętla główna (`AppLoop`)** `P0` · *Zależy od: ENV-01* · *Sesja 02* ✅ 29.11.2026
   - **Zakres:** Inicjalizacja SDL3 w `engine/platform/`, obsługa zdarzeń klawiatury/myszy/kontrolera, zamknięcie okna, minimalizacja i resize.
   - **DoD:** Okno otwiera się i zamyka bez wycieków pamięci i błędów ASan.
 - [ ] **VK-01 — Kontekst Vulkan 1.3 i wybór GPU** `P0` · *Zależy od: PLAT-01* · *Sesja 03*

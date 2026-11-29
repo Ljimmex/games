@@ -5,6 +5,7 @@ add_executable(skoki_app
 target_link_libraries(skoki_app
     PRIVATE
         ski::engine
+        ski::platform
         ski::sim
 )
 
