@@ -42,7 +42,7 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [x] **VK-02 — Logical device, swapchain i obsługa resize** `P0` · *Zależy od: VK-01* · *Sesja 04* ✅ 29.11.2026
   - **Zakres:** Logical device, swapchain, image views, obsługa `OUT_OF_DATE`/`SUBOPTIMAL`, czekanie na zasoby w użyciu przed przebudową, obsługa okna o zerowym rozmiarze (minimalizacja).
   - **DoD:** 100 szybkich zmian rozmiaru i minimalizacji okna bez awarii ani błędów validation layers.
-- [ ] **VK-03 — Synchronizacja klatek i czyszczenie ekranu** `P0` · *Zależy od: VK-02* · *Sesja 05*
+- [x] **VK-03 — Synchronizacja klatek i czyszczenie ekranu** `P0` · *Zależy od: VK-02* · *Sesja 05* ✅ 29.11.2026
   - **Zakres:** Command pool/buffers, 2 klatki w locie, `fence` per frame, semafory `acquire`/`present` (present semaphores per swapchain image), kolejka bezpiecznego zwalniania zasobów GPU po zakończeniu użycia, logger i debug names.
   - **DoD:** Stabilne czyszczenie koloru przez `dynamicRendering` i `synchronization2`.
 - [ ] **VK-04 — Pipeline SPIR-V i pierwszy trójkąt** `P0` · *Zależy od: VK-03* · *Sesja 06*

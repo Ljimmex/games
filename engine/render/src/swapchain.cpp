@@ -1,8 +1,10 @@
 #include "ski_render/swapchain.hpp"
 
-#include <iostream>
+#include "ski_render/log.hpp"
+
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace ski::render {
 
@@ -32,9 +34,11 @@ const char* present_mode_name(VkPresentModeKHR mode) noexcept {
 } // namespace
 
 Swapchain::Swapchain(VkDevice device, VkPhysicalDevice gpu, VkSurfaceKHR surface,
-                     VkExtent2D preferred_extent)
+                     VkExtent2D preferred_extent,
+                     std::vector<uint32_t> sharing_families)
     : m_device(device), m_gpu(gpu), m_surface(surface),
-      m_preferred_extent(preferred_extent) {}
+      m_preferred_extent(preferred_extent),
+      m_sharing_families(std::move(sharing_families)) {}
 
 Swapchain::~Swapchain() {
     destroy();
@@ -113,7 +117,7 @@ bool Swapchain::recreate(VkExtent2D preferred_extent) {
 
     if (planned.outcome == PlanOutcome::Suspended) {
         m_suspended = true;
-        std::cout << "[VK] Swapchain suspended: window has zero size (minimized?)\n";
+        log::info("Swapchain suspended: window has zero size (minimized?)");
         return false;
     }
 
@@ -131,7 +135,13 @@ void Swapchain::create(const SwapchainPlan& plan) {
     ci.imageExtent      = plan.extent;
     ci.imageArrayLayers = plan.array_layers;
     ci.imageUsage       = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    if (m_sharing_families.size() >= 2) {
+        ci.imageSharingMode      = VK_SHARING_MODE_CONCURRENT;
+        ci.queueFamilyIndexCount = static_cast<uint32_t>(m_sharing_families.size());
+        ci.pQueueFamilyIndices   = m_sharing_families.data();
+    } else {
+        ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    }
     ci.preTransform     = plan.transform;
     ci.compositeAlpha   = plan.composite_alpha;
     ci.presentMode      = plan.present_mode;
@@ -187,11 +197,12 @@ void Swapchain::create(const SwapchainPlan& plan) {
 
     ++m_generation;
 
-    std::cout << "[VK] Swapchain: " << m_extent.width << 'x' << m_extent.height
-              << "  images=" << m_image_count
-              << "  format=" << format_name(m_format)
-              << "  present=" << present_mode_name(plan.present_mode)
-              << "  gen=" << m_generation << '\n';
+    log::info(std::string("Swapchain: ") + std::to_string(m_extent.width) + "x" +
+              std::to_string(m_extent.height) +
+              "  images=" + std::to_string(m_image_count) +
+              "  format=" + format_name(m_format) +
+              "  present=" + present_mode_name(plan.present_mode) +
+              "  gen=" + std::to_string(m_generation));
 }
 
 } // namespace ski::render

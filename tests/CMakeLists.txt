@@ -21,6 +21,7 @@ if(SKI_BUILD_ENGINE)
 
     add_executable(ski_render_tests
         test_swapchain.cpp
+        test_frame_sync.cpp
     )
 
     target_include_directories(ski_render_tests

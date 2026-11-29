@@ -1,0 +1,375 @@
+#include "ski_render/renderer.hpp"
+
+#include "ski_render/log.hpp"
+
+#include <stdexcept>
+#include <string>
+
+namespace ski::render {
+
+namespace {
+
+std::string vk_error(const char* what, VkResult result) {
+    return std::string("[VK] ") + what + " failed: " + std::to_string(result);
+}
+
+} // namespace
+
+Renderer::Renderer(VkInstance instance, VkDevice device, VkPhysicalDevice gpu,
+                   VkQueue graphics_queue, VkQueue present_queue,
+                   uint32_t graphics_family, Swapchain& swapchain)
+    : m_instance(instance),
+      m_device(device),
+      m_gpu(gpu),
+      m_graphics_queue(graphics_queue),
+      m_present_queue(present_queue),
+      m_graphics_family(graphics_family),
+      m_swapchain(&swapchain) {
+    m_set_name = reinterpret_cast<PFN_vkSetDebugUtilsObjectNameEXT>(
+        vkGetInstanceProcAddr(m_instance, "vkSetDebugUtilsObjectNameEXT"));
+
+    create_frames();
+
+    log::info("Renderer: " + std::to_string(k_frames_in_flight) +
+              " frames in flight, dynamicRendering + synchronization2" +
+              (m_set_name ? ", debug names on" : ", debug names off"));
+}
+
+Renderer::~Renderer() {
+    if (m_device != VK_NULL_HANDLE) {
+        vkDeviceWaitIdle(m_device);
+    }
+    m_retire.flush_all();
+    destroy_frames();
+    destroy_present_semaphores();
+}
+
+void Renderer::set_name(VkObjectType type, uint64_t handle, const char* name) const noexcept {
+    if (!m_set_name || handle == 0) return;
+
+    VkDebugUtilsObjectNameInfoEXT info{};
+    info.sType        = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
+    info.objectType   = type;
+    info.objectHandle = handle;
+    info.pObjectName  = name;
+    m_set_name(m_device, &info);
+}
+
+void Renderer::create_frames() {
+    const VkCommandPoolCreateInfo pool_ci{
+        VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+        nullptr,
+        VK_COMMAND_POOL_CREATE_TRANSIENT_BIT,
+        m_graphics_family,
+    };
+
+    const VkSemaphoreCreateInfo semaphore_ci{
+        VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, nullptr, 0,
+    };
+
+    const VkFenceCreateInfo fence_ci{
+        VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, nullptr, VK_FENCE_CREATE_SIGNALED_BIT,
+    };
+
+    for (uint32_t i = 0; i < k_frames_in_flight; ++i) {
+        Frame& frame = m_frames[i];
+        const std::string suffix = std::to_string(i);
+
+        VkResult result = vkCreateCommandPool(m_device, &pool_ci, nullptr, &frame.command_pool);
+        if (result != VK_SUCCESS) throw std::runtime_error(vk_error("vkCreateCommandPool", result));
+
+        const VkCommandBufferAllocateInfo alloc_ci{
+            VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+            nullptr,
+            frame.command_pool,
+            VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+            1,
+        };
+        result = vkAllocateCommandBuffers(m_device, &alloc_ci, &frame.command_buffer);
+        if (result != VK_SUCCESS) throw std::runtime_error(vk_error("vkAllocateCommandBuffers", result));
+
+        result = vkCreateSemaphore(m_device, &semaphore_ci, nullptr, &frame.image_available);
+        if (result != VK_SUCCESS) throw std::runtime_error(vk_error("vkCreateSemaphore", result));
+
+        result = vkCreateFence(m_device, &fence_ci, nullptr, &frame.in_flight);
+        if (result != VK_SUCCESS) throw std::runtime_error(vk_error("vkCreateFence", result));
+
+        const std::string name = "frame" + suffix;
+        set_name(VK_OBJECT_TYPE_COMMAND_POOL, reinterpret_cast<uint64_t>(frame.command_pool),
+                 (name + ".command_pool").c_str());
+        set_name(VK_OBJECT_TYPE_COMMAND_BUFFER, reinterpret_cast<uint64_t>(frame.command_buffer),
+                 (name + ".command_buffer").c_str());
+        set_name(VK_OBJECT_TYPE_SEMAPHORE, reinterpret_cast<uint64_t>(frame.image_available),
+                 (name + ".image_available").c_str());
+        set_name(VK_OBJECT_TYPE_FENCE, reinterpret_cast<uint64_t>(frame.in_flight),
+                 (name + ".in_flight").c_str());
+    }
+}
+
+void Renderer::destroy_frames() noexcept {
+    if (m_device == VK_NULL_HANDLE) return;
+
+    for (Frame& frame : m_frames) {
+        if (frame.in_flight != VK_NULL_HANDLE) {
+            vkDestroyFence(m_device, frame.in_flight, nullptr);
+            frame.in_flight = VK_NULL_HANDLE;
+        }
+        if (frame.image_available != VK_NULL_HANDLE) {
+            vkDestroySemaphore(m_device, frame.image_available, nullptr);
+            frame.image_available = VK_NULL_HANDLE;
+        }
+        if (frame.command_pool != VK_NULL_HANDLE) {
+            vkDestroyCommandPool(m_device, frame.command_pool, nullptr);
+            frame.command_pool    = VK_NULL_HANDLE;
+            frame.command_buffer  = VK_NULL_HANDLE;
+        }
+    }
+}
+
+void Renderer::destroy_present_semaphores() noexcept {
+    if (m_device == VK_NULL_HANDLE) return;
+
+    for (VkSemaphore semaphore : m_present_semaphores) {
+        if (semaphore != VK_NULL_HANDLE) {
+            vkDestroySemaphore(m_device, semaphore, nullptr);
+        }
+    }
+    m_present_semaphores.clear();
+}
+
+void Renderer::ensure_present_semaphores() {
+    const uint64_t generation = m_swapchain->generation();
+    const uint32_t image_count = m_swapchain->image_count();
+
+    if (generation == m_swapchain_generation &&
+        m_present_semaphores.size() == image_count) {
+        return;
+    }
+
+    // The device is idle here (swapchain (re)creation waits for it), so the old
+    // per-image semaphores can be released safely.
+    destroy_present_semaphores();
+
+    const VkSemaphoreCreateInfo semaphore_ci{
+        VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, nullptr, 0,
+    };
+
+    m_present_semaphores.assign(image_count, VK_NULL_HANDLE);
+    for (uint32_t i = 0; i < image_count; ++i) {
+        const VkResult result =
+            vkCreateSemaphore(m_device, &semaphore_ci, nullptr, &m_present_semaphores[i]);
+        if (result != VK_SUCCESS) {
+            throw std::runtime_error(vk_error("vkCreateSemaphore(present)", result));
+        }
+        const std::string name = "present_image_" + std::to_string(i);
+        set_name(VK_OBJECT_TYPE_SEMAPHORE,
+                 reinterpret_cast<uint64_t>(m_present_semaphores[i]), name.c_str());
+    }
+
+    const auto& views = m_swapchain->views();
+    for (uint32_t i = 0; i < views.size(); ++i) {
+        const std::string name = "swapchain_image_" + std::to_string(i);
+        set_name(VK_OBJECT_TYPE_IMAGE, reinterpret_cast<uint64_t>(m_swapchain->images()[i]),
+                 name.c_str());
+        set_name(VK_OBJECT_TYPE_IMAGE_VIEW, reinterpret_cast<uint64_t>(views[i]), name.c_str());
+    }
+    set_name(VK_OBJECT_TYPE_SWAPCHAIN_KHR,
+             reinterpret_cast<uint64_t>(m_swapchain->handle()), "swapchain");
+
+    m_swapchain_generation = generation;
+}
+
+void Renderer::wait_idle() {
+    if (m_device == VK_NULL_HANDLE) return;
+    vkDeviceWaitIdle(m_device);
+    m_retire.flush_all();
+}
+
+void Renderer::retire(std::function<void()> deleter) {
+    m_retire.retire(m_ring.slot(), std::move(deleter));
+}
+
+bool Renderer::recreate_swapchain(VkExtent2D window_extent) {
+    wait_idle();
+
+    const bool usable = m_swapchain->recreate(window_extent);
+
+    destroy_present_semaphores();
+    m_swapchain_generation = 0;  // force rebuild for the new image count
+
+    if (usable) {
+        const uint64_t generation = m_swapchain->generation();
+        log::info(std::string(generation > 1 ? "Swapchain rebuilt: " : "Swapchain created: ") +
+                  std::to_string(m_swapchain->extent().width) + "x" +
+                  std::to_string(m_swapchain->extent().height) + " (gen " +
+                  std::to_string(generation) + ")");
+    }
+    return usable;
+}
+
+void Renderer::record_clear(VkCommandBuffer cmd, uint32_t image_index,
+                            const ClearColor& color) const {
+    const VkCommandBufferBeginInfo begin_ci{
+        VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        nullptr,
+        VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
+        nullptr,
+    };
+    VkResult result = vkBeginCommandBuffer(cmd, &begin_ci);
+    if (result != VK_SUCCESS) throw std::runtime_error(vk_error("vkBeginCommandBuffer", result));
+
+    const VkImage image = m_swapchain->images()[image_index];
+
+    VkImageMemoryBarrier2 barrier{};
+    barrier.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+    barrier.srcStageMask        = VK_PIPELINE_STAGE_2_NONE;
+    barrier.srcAccessMask       = VK_ACCESS_2_NONE;
+    barrier.dstStageMask        = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+    barrier.dstAccessMask       = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+    barrier.oldLayout           = VK_IMAGE_LAYOUT_UNDEFINED;
+    barrier.newLayout           = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image               = image;
+    barrier.subresourceRange    = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+    VkDependencyInfo dependency{};
+    dependency.sType                    = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    dependency.imageMemoryBarrierCount  = 1;
+    dependency.pImageMemoryBarriers     = &barrier;
+    vkCmdPipelineBarrier2(cmd, &dependency);
+
+    VkRenderingAttachmentInfo attachment{};
+    attachment.sType            = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    attachment.imageView        = m_swapchain->views()[image_index];
+    attachment.imageLayout      = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    attachment.loadOp           = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    attachment.storeOp          = VK_ATTACHMENT_STORE_OP_STORE;
+    attachment.clearValue.color.float32[0] = color.r;
+    attachment.clearValue.color.float32[1] = color.g;
+    attachment.clearValue.color.float32[2] = color.b;
+    attachment.clearValue.color.float32[3] = color.a;
+
+    VkRenderingInfo rendering{};
+    rendering.sType                = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    rendering.renderArea.offset    = {0, 0};
+    rendering.renderArea.extent    = m_swapchain->extent();
+    rendering.layerCount           = 1;
+    rendering.colorAttachmentCount = 1;
+    rendering.pColorAttachments    = &attachment;
+
+    vkCmdBeginRendering(cmd, &rendering);
+    vkCmdEndRendering(cmd);
+
+    // Hand the image over to the presentation engine.
+    VkImageMemoryBarrier2 to_present = barrier;
+    to_present.srcStageMask  = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+    to_present.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+    to_present.dstStageMask  = VK_PIPELINE_STAGE_2_NONE;
+    to_present.dstAccessMask = VK_ACCESS_2_NONE;
+    to_present.oldLayout     = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    to_present.newLayout     = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+
+    VkDependencyInfo to_present_dependency{};
+    to_present_dependency.sType                   = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    to_present_dependency.imageMemoryBarrierCount = 1;
+    to_present_dependency.pImageMemoryBarriers    = &to_present;
+    vkCmdPipelineBarrier2(cmd, &to_present_dependency);
+
+    result = vkEndCommandBuffer(cmd);
+    if (result != VK_SUCCESS) throw std::runtime_error(vk_error("vkEndCommandBuffer", result));
+}
+
+bool Renderer::draw_frame(VkExtent2D window_extent, const ClearColor& color) {
+    if (!m_swapchain->is_valid()) {
+        if (!recreate_swapchain(window_extent)) {
+            ++m_frames_skipped;
+            return false;
+        }
+    }
+    ensure_present_semaphores();
+
+    const uint32_t slot = m_ring.slot();
+    Frame& frame = m_frames[slot];
+
+    // Wait until this slot's previous submission finished, then release the
+    // resources retired while it was in flight.
+    vkWaitForFences(m_device, 1, &frame.in_flight, VK_TRUE, UINT64_MAX);
+    m_retire.flush(slot);
+
+    uint32_t image_index = 0;
+    const VkResult acquire = vkAcquireNextImageKHR(
+        m_device, m_swapchain->handle(), UINT64_MAX,
+        frame.image_available, VK_NULL_HANDLE, &image_index);
+
+    if (acquire == VK_ERROR_OUT_OF_DATE_KHR) {
+        // No semaphore was signalled and no fence was reset: just rebuild.
+        recreate_swapchain(window_extent);
+        ++m_frames_skipped;
+        return false;
+    }
+    if (acquire != VK_SUCCESS && acquire != VK_SUBOPTIMAL_KHR) {
+        throw std::runtime_error(vk_error("vkAcquireNextImageKHR", acquire));
+    }
+
+    vkResetFences(m_device, 1, &frame.in_flight);
+    vkResetCommandPool(m_device, frame.command_pool, 0);
+
+    record_clear(frame.command_buffer, image_index, color);
+
+    VkSemaphoreSubmitInfo wait_info{};
+    wait_info.sType     = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
+    wait_info.semaphore = frame.image_available;
+    wait_info.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+
+    VkSemaphoreSubmitInfo signal_info{};
+    signal_info.sType     = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
+    signal_info.semaphore = m_present_semaphores[image_index];
+    signal_info.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+
+    VkCommandBufferSubmitInfo cmd_info{};
+    cmd_info.sType         = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
+    cmd_info.commandBuffer = frame.command_buffer;
+
+    VkSubmitInfo2 submit{};
+    submit.sType                    = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
+    submit.waitSemaphoreInfoCount   = 1;
+    submit.pWaitSemaphoreInfos      = &wait_info;
+    submit.commandBufferInfoCount   = 1;
+    submit.pCommandBufferInfos      = &cmd_info;
+    submit.signalSemaphoreInfoCount = 1;
+    submit.pSignalSemaphoreInfos    = &signal_info;
+
+    const VkResult submitted = vkQueueSubmit2(m_graphics_queue, 1, &submit, frame.in_flight);
+    if (submitted != VK_SUCCESS) throw std::runtime_error(vk_error("vkQueueSubmit2", submitted));
+
+    VkSwapchainKHR swapchain_handle = m_swapchain->handle();
+    VkPresentInfoKHR present{};
+    present.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+    present.waitSemaphoreCount = 1;
+    present.pWaitSemaphores    = &m_present_semaphores[image_index];
+    present.swapchainCount     = 1;
+    present.pSwapchains        = &swapchain_handle;
+    present.pImageIndices      = &image_index;
+
+    const VkResult presented = vkQueuePresentKHR(m_present_queue, &present);
+
+    const PresentStatus status = classify_present_status(presented);
+    const bool suboptimal = (acquire == VK_SUBOPTIMAL_KHR) ||
+                            (status == PresentStatus::Suboptimal);
+
+    if (status == PresentStatus::Fatal) {
+        throw std::runtime_error(vk_error("vkQueuePresentKHR", presented));
+    }
+
+    m_ring.advance();
+    ++m_frames_rendered;
+
+    if (status == PresentStatus::OutOfDate || suboptimal) {
+        recreate_swapchain(window_extent);
+    }
+
+    return true;
+}
+
+} // namespace ski::render

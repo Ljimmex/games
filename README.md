@@ -76,3 +76,12 @@ $env:SKI_VK02_STRESS = "1"
 ```
 
 Oczekiwany wynik: `[VK02] STRESS OK: 100 resize/minimize cycles, 0 validation errors`.
+
+### 4. Smoke test czyszczenia koloru (VK-03, dowód DoD)
+
+```powershell
+$env:SKI_VK03_FRAMES = "120"
+.\build\windows-debug\app\skoki_app.exe   # 120 klatek: dynamicRendering + synchronization2
+```
+
+Oczekiwany wynik: `[VK03] FRAMES OK: 120 frames cleared, 0 validation errors`.

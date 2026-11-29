@@ -29,6 +29,7 @@ ski_apply_project_options(ski_platform)
 add_library(ski_render STATIC
     render/src/vk_context.cpp
     render/src/swapchain.cpp
+    render/src/renderer.cpp
 )
 add_library(ski::render ALIAS ski_render)
 

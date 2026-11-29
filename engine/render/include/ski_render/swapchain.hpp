@@ -21,7 +21,8 @@ namespace ski::render {
 class Swapchain {
 public:
     Swapchain(VkDevice device, VkPhysicalDevice gpu, VkSurfaceKHR surface,
-              VkExtent2D preferred_extent);
+              VkExtent2D preferred_extent,
+              std::vector<uint32_t> sharing_families = {});
     ~Swapchain();
 
     Swapchain(const Swapchain&)            = delete;
@@ -63,6 +64,9 @@ private:
     VkSurfaceKHR     m_surface = VK_NULL_HANDLE;
 
     VkExtent2D       m_preferred_extent{1280, 720};
+    /// Queue families that must be able to use the images. Two distinct
+    /// entries switch the swapchain to VK_SHARING_MODE_CONCURRENT.
+    std::vector<uint32_t> m_sharing_families;
 
     VkSwapchainKHR           m_swapchain = VK_NULL_HANDLE;
     std::vector<VkImage>     m_images;
