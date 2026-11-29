@@ -18,6 +18,13 @@ vcpkg_installed/
 .DS_Store
 Thumbs.db
 
+# clangd index (auto-generated)
+.cache/
+.clangd/
+
+# compile_commands.json — copied from build/ for IDE, not tracked
+compile_commands.json
+
 # Compiled / runtime
 *.exe
 *.dll
