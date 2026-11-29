@@ -25,7 +25,31 @@ target_link_libraries(ski_platform
 )
 ski_apply_project_options(ski_platform)
 
-# --- full engine (Vulkan + all rendering deps, built on top of platform) ---
+# --- render sub-library (Vulkan + VMA) ---
+add_library(ski_render STATIC
+    render/src/vk_context.cpp
+)
+add_library(ski::render ALIAS ski_render)
+
+target_include_directories(ski_render
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/render/include
+    PRIVATE
+        ${Stb_INCLUDE_DIR}
+)
+target_link_libraries(ski_render
+    PUBLIC
+        ski::platform
+        Vulkan::Vulkan
+        Vulkan::Headers
+        GPUOpen::VulkanMemoryAllocator
+    PRIVATE
+        fastgltf::fastgltf
+        imgui::imgui
+)
+ski_apply_project_options(ski_render)
+
+# --- full engine (aggregates platform + render + audio) ---
 add_library(ski_engine STATIC
     src/engine_stub.cpp
 )
@@ -35,17 +59,10 @@ target_include_directories(ski_engine
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE
-        ${Stb_INCLUDE_DIR}
         ${MINIAUDIO_INCLUDE_DIRS}
 )
 target_link_libraries(ski_engine
     PUBLIC
-        ski::platform
-        Vulkan::Headers
-        Vulkan::Vulkan
-        GPUOpen::VulkanMemoryAllocator
-    PRIVATE
-        fastgltf::fastgltf
-        imgui::imgui
+        ski::render
 )
 ski_apply_project_options(ski_engine)

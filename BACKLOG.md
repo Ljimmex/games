@@ -36,7 +36,7 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [x] **PLAT-01 — Okno SDL3 i pętla główna (`AppLoop`)** `P0` · *Zależy od: ENV-01* · *Sesja 02* ✅ 29.11.2026
   - **Zakres:** Inicjalizacja SDL3 w `engine/platform/`, obsługa zdarzeń klawiatury/myszy/kontrolera, zamknięcie okna, minimalizacja i resize.
   - **DoD:** Okno otwiera się i zamyka bez wycieków pamięci i błędów ASan.
-- [ ] **VK-01 — Kontekst Vulkan 1.3 i wybór GPU** `P0` · *Zależy od: PLAT-01* · *Sesja 03*
+- [x] **VK-01 — Kontekst Vulkan 1.3 i wybór GPU** `P0` · *Zależy od: PLAT-01* · *Sesja 03* ✅ 29.11.2026
   - **Zakres:** `VkInstance`, `debug messenger` (validation layers), `surface`, wybór `physical device` oraz kolejek `graphics` i `present`, weryfikacja Vulkan 1.3 (`dynamicRendering`, `synchronization2`). Nie kopiuj bezwarunkowo kodu specyficznego dla Vulkan 1.4.
   - **DoD:** Log startowy wypisuje wybrany układ GPU i obsługiwane funkcje 1.3 bez błędów walidacji.
 - [ ] **VK-02 — Logical device, swapchain i obsługa resize** `P0` · *Zależy od: VK-01* · *Sesja 04*
