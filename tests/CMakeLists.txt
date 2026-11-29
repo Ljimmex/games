@@ -3,6 +3,7 @@ find_package(Catch2 3 CONFIG REQUIRED)
 add_executable(ski_sim_tests
     test_ski_sim.cpp
     test_hill_definition.cpp
+    test_hill_profile.cpp
 )
 
 target_link_libraries(ski_sim_tests
