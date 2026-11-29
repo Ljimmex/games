@@ -65,9 +65,10 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 > [!NOTE]
 > **Nie teraz:** Nie importuj kilkudziesięciu skoczni ani nie buduj graficznego edytora przed ustaleniem finalnego formatu JSON i metody pomiaru odległości.
 
-- [ ] **HILL-01 — Schemat `HillDefinition` JSON i walidator** `P0` · *Zależy od: ENV-01* · *Sesja 09*
+- [x] **HILL-01 — Schemat `HillDefinition` JSON i walidator** `P0` · *Zależy od: ENV-01* · *Sesja 09*
   - **Zakres:** Struktury w `sim/hill/`: układ prawoskrętny (`x` wzdłuż skoku, `y` w górę, `z` w poprzek, próg w `x=0, y=0`), osobne listy `inrun`, `landing`, `outrun` (`ProfilePoint`: `x, y, width, slope`), `Gate`, `WindZone`, `DistanceMarker`, parametry `k, hs, basePoints, pointsPerMeter, gateFactor, headFactor, tailFactor`, `homologationId`, `revision`, licencja i źródło. Test na fikcyjnym `test_hill.json`.
   - **DoD:** Walidator odrzuca niemonotoniczne `x`, rozłączone odcinki, nieciągłe styczne, brak źródła i błędne współczynniki. Testy przechodzą w `ski_sim` bez GPU.
+  - **Weryfikacja (30.11.2026):** Linux Debug, 25 asercji HILL-01 bez GPU. Fikcyjny profil przechodzi walidację JSON Schema 2020-12. CTest: headless 1/1, konfiguracja z silnikiem 2/2.
 - [ ] **HILL-02 — Krzywe profilu i tablica długości najazdu** `P0` · *Zależy od: HILL-01*
   - **Zakres:** Implementacja `HermiteSpline` / odcinków analitycznych, obliczanie pochodnej (stycznej/kąta), szybkie wyszukiwanie odcinka po `x` oraz budowa tablicy przeliczeniowej długości łuku najazdu (`sInrunMeters`).
   - **DoD:** Ciągłość pozycji i stycznej na granicach odcinków; brak `NaN`; jednostkowe testy długości łuku.

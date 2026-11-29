@@ -2,6 +2,7 @@ find_package(Catch2 3 CONFIG REQUIRED)
 
 add_executable(ski_sim_tests
     test_ski_sim.cpp
+    test_hill_definition.cpp
 )
 
 target_link_libraries(ski_sim_tests
@@ -9,6 +10,9 @@ target_link_libraries(ski_sim_tests
         ski::sim
         Catch2::Catch2WithMain
 )
+
+configure_file(${CMAKE_SOURCE_DIR}/data/hills/test_hill.json test_hill.json COPYONLY)
+target_compile_definitions(ski_sim_tests PRIVATE SKI_TEST_HILL="${CMAKE_CURRENT_BINARY_DIR}/test_hill.json")
 
 ski_apply_project_options(ski_sim_tests)
 

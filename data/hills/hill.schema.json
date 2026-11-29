@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HillDefinition",
+  "description": "Right-handed coordinates in metres. +x follows the jump, +y is up, +z is transverse. The inrun ends at (0,0). The landing is a separate surface and joins the outrun at matching x, y, width and slope (absolute tolerance 1e-6). Profile x and measured distances increase strictly. Cross-field constraints are checked by ski_sim.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "[^ \\t\\n\\r\\f\\u000b]"
+    },
+    "homologationId": {
+      "type": "string",
+      "pattern": "[^ \\t\\n\\r\\f\\u000b]"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "[^ \\t\\n\\r\\f\\u000b]"
+    },
+    "license": {
+      "type": "string",
+      "pattern": "[^ \\t\\n\\r\\f\\u000b]"
+    },
+    "source": {
+      "type": "string",
+      "pattern": "[^ \\t\\n\\r\\f\\u000b]"
+    },
+    "k": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "hs": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "basePoints": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "pointsPerMeter": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "gateFactor": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "headFactor": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "tailFactor": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "inrun": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ProfilePoint"
+      },
+      "minItems": 2
+    },
+    "landing": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ProfilePoint"
+      },
+      "minItems": 2
+    },
+    "outrun": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ProfilePoint"
+      },
+      "minItems": 2
+    },
+    "gates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Gate"
+      }
+    },
+    "windZones": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/WindZone"
+      }
+    },
+    "measuredMarkers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DistanceMarker"
+      }
+    }
+  },
+  "required": [
+    "id",
+    "homologationId",
+    "revision",
+    "license",
+    "source",
+    "k",
+    "hs",
+    "basePoints",
+    "pointsPerMeter",
+    "gateFactor",
+    "headFactor",
+    "tailFactor",
+    "inrun",
+    "landing",
+    "outrun",
+    "gates",
+    "windZones",
+    "measuredMarkers"
+  ],
+  "$defs": {
+    "ProfilePoint": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Full width in metres."
+        },
+        "slope": {
+          "type": "number",
+          "description": "Tangent dy/dx."
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "slope"
+      ]
+    },
+    "Gate": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "sInrunMeters": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Arc length in metres from the top of the inrun."
+        }
+      },
+      "required": [
+        "number",
+        "sInrunMeters"
+      ]
+    },
+    "WindZone": {
+      "type": "object",
+      "properties": {
+        "startX": {
+          "type": "number"
+        },
+        "endX": {
+          "type": "number"
+        },
+        "weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Relative measurement weight."
+        }
+      },
+      "required": [
+        "startX",
+        "endX",
+        "weight"
+      ]
+    },
+    "DistanceMarker": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "distanceMeters": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Calibrated measured distance at this x."
+        }
+      },
+      "required": [
+        "x",
+        "distanceMeters"
+      ]
+    }
+  }
+}
