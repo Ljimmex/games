@@ -67,3 +67,12 @@ cmake --preset headless-debug
 cmake --build --preset headless-debug
 ctest --preset headless-debug --output-on-failure
 ```
+
+### 3. Stress test resize/minimalizacji (VK-02, dowód DoD)
+
+```powershell
+$env:SKI_VK02_STRESS = "1"
+.\build\windows-debug\app\skoki_app.exe   # 100 cykli resize + minimize/restore
+```
+
+Oczekiwany wynik: `[VK02] STRESS OK: 100 resize/minimize cycles, 0 validation errors`.

@@ -38,6 +38,11 @@ public:
     void set_title(const std::string& title);
     void toggle_fullscreen();
 
+    /// Programmatic resize (used by tests/stress modes and layout changes).
+    void set_size(int32_t w, int32_t h);
+    void minimize();
+    void restore();
+
 private:
     void* m_window = nullptr;  // SDL_Window*
 };

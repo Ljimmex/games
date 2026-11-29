@@ -28,6 +28,7 @@ ski_apply_project_options(ski_platform)
 # --- render sub-library (Vulkan + VMA) ---
 add_library(ski_render STATIC
     render/src/vk_context.cpp
+    render/src/swapchain.cpp
 )
 add_library(ski::render ALIAS ski_render)
 

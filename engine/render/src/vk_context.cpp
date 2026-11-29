@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <iostream>
 #include <sstream>
@@ -19,6 +20,9 @@
 // ---------------------------------------------------------------------------
 
 namespace {
+
+// Counts validation-layer ERROR messages; used as VK-02 DoD evidence.
+std::atomic<std::uint64_t> g_validation_errors{0};
 
 // Validation layer we request in Debug builds.
 constexpr const char* k_validation_layer = "VK_LAYER_KHRONOS_validation";
@@ -60,6 +64,9 @@ VKAPI_ATTR VkBool32 VKAPI_CALL debug_callback(
         (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) ? "[VK WARN] " :
         (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT)    ? "[VK INFO] " :
                                                                         "[VK VERB] ";
+    if (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) {
+        g_validation_errors.fetch_add(1, std::memory_order_relaxed);
+    }
     if (severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) {
         std::cerr << prefix << ' ' << data->pMessage << '\n';
     }
@@ -182,6 +189,10 @@ std::string version_string(uint32_t v) {
 
 namespace ski::render {
 
+std::uint64_t validation_error_count() noexcept {
+    return g_validation_errors.load(std::memory_order_relaxed);
+}
+
 VkContext::VkContext(void* sdl_window, Config cfg) {
     auto* window = static_cast<SDL_Window*>(sdl_window);
 
@@ -223,10 +234,23 @@ VkContext::VkContext(void* sdl_window, Config cfg) {
 
     // 6. Pick physical device
     pick_physical_device();
+
+    // 7. Logical device + queues (VK-02)
+    create_logical_device();
 }
 
 VkContext::~VkContext() {
     auto inst = static_cast<VkInstance>(m_instance);
+
+    // The swapchain must be gone before the device; it is owned by the caller
+    // (Swapchain), which is destroyed before this context.
+    if (m_device) {
+        vkDeviceWaitIdle(static_cast<VkDevice>(m_device));
+        vkDestroyDevice(static_cast<VkDevice>(m_device), nullptr);
+        m_device         = nullptr;
+        m_graphics_queue = nullptr;
+        m_present_queue  = nullptr;
+    }
 
     if (m_surface) {
         vkDestroySurfaceKHR(inst,
@@ -350,6 +374,63 @@ void VkContext::pick_physical_device() {
         << "  present=" << m_queues.present
         << (m_queues.is_unified() ? " (unified)" : " (separate)") << '\n'
         << "[VK] dynamicRendering + synchronization2 : YES\n";
+}
+
+void VkContext::create_logical_device() {
+    auto gpu = static_cast<VkPhysicalDevice>(m_gpu);
+
+    // --- queues: one graphics + one present (deduplicated when unified) ----
+    float priority = 1.0f;
+
+    const std::array<uint32_t, 2> families{m_queues.graphics, m_queues.present};
+    const uint32_t family_count = m_queues.is_unified() ? 1u : 2u;
+
+    std::vector<VkDeviceQueueCreateInfo> queue_infos;
+    queue_infos.reserve(family_count);
+    for (uint32_t i = 0; i < family_count; ++i) {
+        VkDeviceQueueCreateInfo qi{};
+        qi.sType            = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+        qi.queueFamilyIndex = families[i];
+        qi.queueCount       = 1;
+        qi.pQueuePriorities = &priority;
+        queue_infos.push_back(qi);
+    }
+
+    // --- features required by the renderer (verified during GPU selection) -
+    VkPhysicalDeviceVulkan13Features features13{};
+    features13.sType            = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+    features13.dynamicRendering = VK_TRUE;
+    features13.synchronization2 = VK_TRUE;
+
+    const std::array<const char*, 1> device_exts{VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+
+    VkDeviceCreateInfo ci{};
+    ci.sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    ci.pNext                   = &features13;
+    ci.queueCreateInfoCount    = static_cast<uint32_t>(queue_infos.size());
+    ci.pQueueCreateInfos       = queue_infos.data();
+    ci.enabledExtensionCount   = static_cast<uint32_t>(device_exts.size());
+    ci.ppEnabledExtensionNames = device_exts.data();
+    ci.pEnabledFeatures        = nullptr;
+
+    VkDevice device = VK_NULL_HANDLE;
+    const VkResult result = vkCreateDevice(gpu, &ci, nullptr, &device);
+    if (result != VK_SUCCESS)
+        throw std::runtime_error("vkCreateDevice failed: " + std::to_string(result));
+
+    m_device = reinterpret_cast<VkDevice_T*>(device);
+
+    VkQueue graphics = VK_NULL_HANDLE;
+    VkQueue present  = VK_NULL_HANDLE;
+    vkGetDeviceQueue(device, m_queues.graphics, 0, &graphics);
+    vkGetDeviceQueue(device, m_queues.present, 0, &present);
+
+    m_graphics_queue = reinterpret_cast<VkQueue_T*>(graphics);
+    m_present_queue  = reinterpret_cast<VkQueue_T*>(present);
+
+    std::cout << "[VK] Logical device: 1 graphics + 1 present queue"
+              << (m_queues.is_unified() ? " (same family)" : " (separate families)")
+              << ", VK_KHR_swapchain enabled\n";
 }
 
 } // namespace ski::render

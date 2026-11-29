@@ -85,6 +85,9 @@ void AppLoop::poll_events(bool& should_quit) {
 
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
+        // Escape hatch: let the application observe raw events (resize, DPI...).
+        if (m_on_event) m_on_event(&ev);
+
         switch (ev.type) {
 
         case SDL_EVENT_QUIT:
@@ -180,6 +183,13 @@ void AppLoop::poll_events(bool& should_quit) {
     }
 }
 
+bool AppLoop::pump_events() {
+    bool should_quit = false;
+    poll_events(should_quit);
+    update_gamepad_state();
+    return should_quit;
+}
+
 // ---------------------------------------------------------------------------
 // Main loop — fixed-timestep with interpolation
 // ---------------------------------------------------------------------------
@@ -187,6 +197,7 @@ void AppLoop::poll_events(bool& should_quit) {
 void AppLoop::run(AppCallbacks callbacks, TimingConfig timing) {
     if (!m_window) throw std::runtime_error("AppLoop::run: call create_window first");
 
+    m_on_event = callbacks.on_event;
     open_first_gamepad();
 
     using Clock = std::chrono::steady_clock;
@@ -210,8 +221,7 @@ void AppLoop::run(AppCallbacks callbacks, TimingConfig timing) {
 
         // ---- Events -----------------------------------------------------
         m_input_previous = m_input_current;
-        poll_events(should_quit);
-        update_gamepad_state();
+        should_quit = pump_events();
 
         InputDelta delta{ m_input_current, m_input_previous };
 

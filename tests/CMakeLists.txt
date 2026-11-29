@@ -13,3 +13,28 @@ target_link_libraries(ski_sim_tests
 ski_apply_project_options(ski_sim_tests)
 
 add_test(NAME ski_sim_tests COMMAND ski_sim_tests)
+
+# Headless tests for render logic that needs only Vulkan *types* (no GPU, no
+# loader, no SDL). Built only when the engine (and thus Vulkan headers) is on.
+if(SKI_BUILD_ENGINE)
+    find_package(VulkanHeaders CONFIG REQUIRED)
+
+    add_executable(ski_render_tests
+        test_swapchain.cpp
+    )
+
+    target_include_directories(ski_render_tests
+        PRIVATE
+            ${CMAKE_SOURCE_DIR}/engine/render/include
+    )
+
+    target_link_libraries(ski_render_tests
+        PRIVATE
+            Vulkan::Headers
+            Catch2::Catch2WithMain
+    )
+
+    ski_apply_project_options(ski_render_tests)
+
+    add_test(NAME ski_render_tests COMMAND ski_render_tests)
+endif()

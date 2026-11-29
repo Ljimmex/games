@@ -48,4 +48,16 @@ void Window::toggle_fullscreen() {
     SDL_SetWindowFullscreen(static_cast<SDL_Window*>(m_window), !is_full);
 }
 
+void Window::set_size(int32_t w, int32_t h) {
+    SDL_SetWindowSize(static_cast<SDL_Window*>(m_window), w, h);
+}
+
+void Window::minimize() {
+    SDL_MinimizeWindow(static_cast<SDL_Window*>(m_window));
+}
+
+void Window::restore() {
+    SDL_RestoreWindow(static_cast<SDL_Window*>(m_window));
+}
+
 } // namespace ski::platform

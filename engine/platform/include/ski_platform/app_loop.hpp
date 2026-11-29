@@ -47,12 +47,18 @@ public:
     /// Enters the event-process-render loop. Blocks until quit is requested.
     void run(AppCallbacks callbacks, TimingConfig timing = {});
 
+    /// Processes all pending SDL events once (quit, input, gamepad, raw events).
+    /// Returns true when quit was requested (Esc, window close, ...).
+    /// Used by run() and by custom driver loops (e.g. VK-02 resize stress).
+    bool pump_events();
+
     /// Returns a reference to the current window (created via create_window).
     [[nodiscard]] Window& window();
 
 private:
     std::unique_ptr<Window> m_window;
     void* m_gamepad = nullptr;  // SDL_Gamepad*
+    OnEvent m_on_event;         // set for the duration of run()/pump_events()
 
     InputState m_input_current{};
     InputState m_input_previous{};

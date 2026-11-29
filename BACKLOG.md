@@ -39,7 +39,7 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [x] **VK-01 — Kontekst Vulkan 1.3 i wybór GPU** `P0` · *Zależy od: PLAT-01* · *Sesja 03* ✅ 29.11.2026
   - **Zakres:** `VkInstance`, `debug messenger` (validation layers), `surface`, wybór `physical device` oraz kolejek `graphics` i `present`, weryfikacja Vulkan 1.3 (`dynamicRendering`, `synchronization2`). Nie kopiuj bezwarunkowo kodu specyficznego dla Vulkan 1.4.
   - **DoD:** Log startowy wypisuje wybrany układ GPU i obsługiwane funkcje 1.3 bez błędów walidacji.
-- [ ] **VK-02 — Logical device, swapchain i obsługa resize** `P0` · *Zależy od: VK-01* · *Sesja 04*
+- [x] **VK-02 — Logical device, swapchain i obsługa resize** `P0` · *Zależy od: VK-01* · *Sesja 04* ✅ 29.11.2026
   - **Zakres:** Logical device, swapchain, image views, obsługa `OUT_OF_DATE`/`SUBOPTIMAL`, czekanie na zasoby w użyciu przed przebudową, obsługa okna o zerowym rozmiarze (minimalizacja).
   - **DoD:** 100 szybkich zmian rozmiaru i minimalizacji okna bez awarii ani błędów validation layers.
 - [ ] **VK-03 — Synchronizacja klatek i czyszczenie ekranu** `P0` · *Zależy od: VK-02* · *Sesja 05*
