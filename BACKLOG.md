@@ -49,9 +49,10 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Kompilacja shaderów do SPIR-V, podstawowy pipeline graficzny, render pierwszego trójkąta.
   - **DoD:** Trójkąt widoczny na ekranie, zero błędów validation layers, poprawny zrzut w RenderDoc.
   - **Weryfikacja (29.11.2026):** Radeon RX 6950 XT, Windows Debug. 120 klatek i 100 cykli resize/minimize bez błędów walidacji. Klatka 30 odtworzona w RenderDoc 1.47, pomarańczowy trójkąt widoczny w rozdzielczości 1280×720.
-- [ ] **VK-05 — VMA, bufory i sześcian z depth test** `P0` · *Zależy od: VK-04* · *Sesja 07*
+- [x] **VK-05 — VMA, bufory i sześcian z depth test** `P0` · *Zależy od: VK-04* · *Sesja 07*
   - **Zakres:** Integracja VMA, staging upload, vertex/index buffer, depth buffer, uniform buffer dla macierzy kamery.
   - **DoD:** Obracający się sześcian z poprawnym depth testem, brak wycieków w VMA przy zamykaniu.
+  - **Weryfikacja (30.11.2026):** Linux Debug, RADV Renoir, 120 klatek i 100 cykli resize/minimize. Zero błędów walidacji i asercji VMA przy zamykaniu.
 - [ ] **SCN-01 — Kamera swobodna i macierze GLM** `P0` · *Zależy od: VK-05* · *Sesja 08*
   - **Zakres:** Kamera w `engine/scene/` oparta na GLM, podpięta pod input z `engine/platform/`.
   - **DoD:** Swobodny lot kamerą po scenie z sześcianem; 10 minut stabilnej pracy w Debug z validation layers.

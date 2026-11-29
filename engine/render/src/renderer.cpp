@@ -30,11 +30,13 @@ Renderer::Renderer(VkInstance instance, VkDevice device, VkPhysicalDevice gpu,
 
     try {
         create_frames();
+        create_cube_resources();
         create_shader_modules();
         create_pipeline_layout();
     } catch (...) {
         destroy_pipeline_layout();
         destroy_shader_modules();
+        destroy_cube_resources();
         destroy_frames();
         throw;
     }
@@ -52,6 +54,7 @@ Renderer::~Renderer() {
     destroy_pipeline();
     destroy_pipeline_layout();
     destroy_shader_modules();
+    destroy_cube_resources();
     destroy_frames();
     destroy_present_semaphores();
 }
@@ -188,6 +191,7 @@ void Renderer::ensure_present_semaphores() {
     set_name(VK_OBJECT_TYPE_SWAPCHAIN_KHR,
              reinterpret_cast<uint64_t>(m_swapchain->handle()), "swapchain");
 
+    rebuild_depth();
     m_swapchain_generation = generation;
 }
 
@@ -262,7 +266,28 @@ void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
     attachment.clearValue.color.float32[2] = color.b;
     attachment.clearValue.color.float32[3] = color.a;
 
+    VkImageMemoryBarrier2 depth_barrier = barrier;
+    depth_barrier.srcStageMask = depth_barrier.dstStageMask =
+        VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+    depth_barrier.srcAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    depth_barrier.dstAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                                  VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    depth_barrier.newLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    depth_barrier.image = m_depth;
+    depth_barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+    dependency.pImageMemoryBarriers = &depth_barrier;
+    vkCmdPipelineBarrier2(cmd, &dependency);
+
+    VkRenderingAttachmentInfo depth{};
+    depth.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    depth.imageView = m_depth_view;
+    depth.imageLayout = depth_barrier.newLayout;
+    depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depth.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    depth.clearValue.depthStencil.depth = 1.f;
+
     VkRenderingInfo rendering{};
+    rendering.pDepthAttachment = &depth;
     rendering.sType                = VK_STRUCTURE_TYPE_RENDERING_INFO;
     rendering.renderArea.offset    = {0, 0};
     rendering.renderArea.extent    = m_swapchain->extent();
@@ -283,7 +308,12 @@ void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
-    vkCmdDraw(cmd, 3, 1, 0, 0);
+    const VkDeviceSize offset = 0;
+    vkCmdBindVertexBuffers(cmd, 0, 1, &m_vertices.handle, &offset);
+    vkCmdBindIndexBuffer(cmd, m_indices.handle, 0, VK_INDEX_TYPE_UINT16);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline_layout,
+                            0, 1, &m_frames[m_ring.slot()].descriptor, 0, nullptr);
+    vkCmdDrawIndexed(cmd, k_index_count, 1, 0, 0, 0);
 
     vkCmdEndRendering(cmd);
 
@@ -342,6 +372,7 @@ bool Renderer::draw_frame(VkExtent2D window_extent, const ClearColor& color) {
     vkResetFences(m_device, 1, &frame.in_flight);
     vkResetCommandPool(m_device, frame.command_pool, 0);
 
+    update_uniform(frame);
     record_frame(frame.command_buffer, image_index, color);
 
     VkSemaphoreSubmitInfo wait_info{};

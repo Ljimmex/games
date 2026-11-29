@@ -35,8 +35,8 @@ set(SKI_SHADER_INCLUDE_DIR "${CMAKE_BINARY_DIR}/shaders"
 file(MAKE_DIRECTORY "${SKI_SHADER_INCLUDE_DIR}")
 
 set(SKI_SHADER_SOURCES
-    "${CMAKE_SOURCE_DIR}/engine/render/shaders/triangle.vert"
-    "${CMAKE_SOURCE_DIR}/engine/render/shaders/triangle.frag"
+    "${CMAKE_SOURCE_DIR}/engine/render/shaders/cube.vert"
+    "${CMAKE_SOURCE_DIR}/engine/render/shaders/cube.frag"
 )
 
 set(ski_shader_headers "")

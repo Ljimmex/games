@@ -130,7 +130,7 @@ int main() {
         ski::platform::AppLoop loop;
 
         ski::platform::WindowConfig cfg;
-        cfg.title  = "Skoki narciarskie 2026/2027  |  v0.4 (VK-04)";
+        cfg.title  = "Skoki narciarskie 2026/2027  |  VK-05";
         cfg.width  = 1280;
         cfg.height = 720;
 

@@ -1,6 +1,6 @@
 #include "ski_render/renderer.hpp"
-#include "triangle.vert.spv.hpp"
-#include "triangle.frag.spv.hpp"
+#include "cube.vert.spv.hpp"
+#include "cube.frag.spv.hpp"
 
 #include <span>
 #include <stdexcept>
@@ -27,8 +27,8 @@ VkShaderModule make_shader(VkDevice device, std::span<const uint32_t> code) {
 } // namespace
 
 void Renderer::create_shader_modules() {
-    m_vert_module = make_shader(m_device, shaders::k_triangle_vert_spv);
-    m_frag_module = make_shader(m_device, shaders::k_triangle_frag_spv);
+    m_vert_module = make_shader(m_device, shaders::k_cube_vert_spv);
+    m_frag_module = make_shader(m_device, shaders::k_cube_frag_spv);
 }
 
 void Renderer::destroy_shader_modules() noexcept {
@@ -39,6 +39,8 @@ void Renderer::destroy_shader_modules() noexcept {
 void Renderer::create_pipeline_layout() {
     VkPipelineLayoutCreateInfo info{};
     info.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    info.setLayoutCount = 1;
+    info.pSetLayouts = &m_set_layout;
     check(vkCreatePipelineLayout(m_device, &info, nullptr, &m_pipeline_layout),
           "vkCreatePipelineLayout");
 }
@@ -66,6 +68,15 @@ void Renderer::ensure_pipeline() {
     };
     VkPipelineVertexInputStateCreateInfo vertices{};
     vertices.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+    const VkVertexInputBindingDescription binding{0, 3 * sizeof(float), VK_VERTEX_INPUT_RATE_VERTEX};
+    const VkVertexInputAttributeDescription attribute{0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0};
+    vertices.vertexBindingDescriptionCount = vertices.vertexAttributeDescriptionCount = 1;
+    vertices.pVertexBindingDescriptions = &binding;
+    vertices.pVertexAttributeDescriptions = &attribute;
+    VkPipelineDepthStencilStateCreateInfo depth{};
+    depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    depth.depthTestEnable = depth.depthWriteEnable = VK_TRUE;
+    depth.depthCompareOp = VK_COMPARE_OP_LESS;
     VkPipelineInputAssemblyStateCreateInfo assembly{};
     assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
     assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
@@ -95,6 +106,7 @@ void Renderer::ensure_pipeline() {
 
     VkPipelineRenderingCreateInfo rendering{};
     rendering.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+    rendering.depthAttachmentFormat = k_depth_format;
     rendering.colorAttachmentCount = 1;
     rendering.pColorAttachmentFormats = &format;
     VkGraphicsPipelineCreateInfo info{};
@@ -107,6 +119,7 @@ void Renderer::ensure_pipeline() {
     info.pViewportState = &viewport;
     info.pRasterizationState = &raster;
     info.pMultisampleState = &samples;
+    info.pDepthStencilState = &depth;
     info.pColorBlendState = &blend;
     info.pDynamicState = &dynamic;
     info.layout = m_pipeline_layout;

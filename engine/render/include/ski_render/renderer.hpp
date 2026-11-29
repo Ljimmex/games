@@ -5,6 +5,9 @@
 
 #include <vulkan/vulkan_core.h>
 
+#include <vk_mem_alloc.h>
+#include <glm/mat4x4.hpp>
+#include <chrono>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -12,13 +15,7 @@
 
 namespace ski::render {
 
-/// VK-03: frame submission with 2 frames in flight.
-/// VK-04: SPIR-V shader modules and a dynamic-rendering triangle pipeline.
-///
-/// Owns command pools/buffers, per-frame fences, per-frame acquire semaphores
-/// and one present semaphore per swapchain image. Each frame clears the
-/// swapchain image and draws one triangle through dynamicRendering +
-/// synchronization2.
+/// Draws an indexed, depth-tested cube with two frames in flight.
 class Renderer {
 public:
     static constexpr uint32_t k_frames_in_flight = 2;
@@ -58,7 +55,13 @@ public:
     [[nodiscard]] uint64_t frames_skipped()  const noexcept { return m_frames_skipped; }
 
 private:
+    struct Buffer {
+        VkBuffer handle{};
+        VmaAllocation memory{};
+    };
     struct Frame {
+        Buffer uniform{};
+        VkDescriptorSet descriptor{};
         VkCommandPool   command_pool    = VK_NULL_HANDLE;
         VkCommandBuffer command_buffer  = VK_NULL_HANDLE;
         VkSemaphore     image_available = VK_NULL_HANDLE;
@@ -82,6 +85,24 @@ private:
     VkPipelineLayout m_pipeline_layout = VK_NULL_HANDLE;
     VkPipeline       m_pipeline        = VK_NULL_HANDLE;
     VkFormat         m_pipeline_format = VK_FORMAT_UNDEFINED;
+
+    VmaAllocator m_allocator{};
+    Buffer m_vertices{}, m_indices{};
+    VkDescriptorSetLayout m_set_layout{};
+    VkDescriptorPool m_descriptor_pool{};
+    VkImage m_depth{};
+    VkImageView m_depth_view{};
+    VmaAllocation m_depth_memory{};
+    static constexpr VkFormat k_depth_format = VK_FORMAT_D16_UNORM;
+    static constexpr uint32_t k_index_count = 36;
+    std::chrono::steady_clock::time_point m_start = std::chrono::steady_clock::now();
+
+    void create_cube_resources();
+    void destroy_cube_resources() noexcept;
+    void rebuild_depth();
+    void destroy_depth() noexcept;
+    Buffer create_buffer(VkDeviceSize size, VkBufferUsageFlags usage, bool host);
+    void update_uniform(Frame& frame);
 
     FrameRing   m_ring{k_frames_in_flight};
     RetireQueue m_retire{k_frames_in_flight};
