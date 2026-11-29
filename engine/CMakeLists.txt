@@ -31,7 +31,7 @@ add_library(ski_render STATIC
     render/src/swapchain.cpp
     render/src/renderer.cpp
     render/src/pipeline.cpp
-    render/src/cube.cpp
+    render/src/render_mesh.cpp
     render/src/vma.cpp
 )
 add_library(ski::render ALIAS ski_render)

@@ -5,12 +5,14 @@
 #include "ski_render/swapchain.hpp"
 #include "ski_render/vk_context.hpp"
 #include "ski_sim/sim_info.hpp"
+#include "ski_sim/hill/mesh_data.hpp"
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <vector>
 
@@ -123,15 +125,33 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     std::cout << ski::engine::engine_banner()
               << " | sim v" << ski::sim::version() << '\n';
 
     try {
+        if (argc > 2) throw std::invalid_argument("Usage: skoki_app [hill.json]");
         ski::platform::AppLoop loop;
+        const char* base = SDL_GetBasePath();
+        if (argc == 1 && !base) throw std::runtime_error(SDL_GetError());
+        const std::filesystem::path path = argc == 2 ? std::filesystem::path(argv[1]) :
+            std::filesystem::path(base) / "hills" / "test_hill.json";
+        const auto definition = ski::sim::hill::load_hill(path);
+        const ski::sim::hill::HillProfile profile(definition);
+        const auto mesh = ski::sim::hill::tessellate(profile);
+        auto low = mesh.vertices.front().position;
+        auto high = low;
+        for (const auto& vertex : mesh.vertices) {
+            low = glm::min(low, vertex.position);
+            high = glm::max(high, vertex.position);
+        }
+        const auto centre = (low + high) * 0.5f;
+        const auto offset = glm::normalize(glm::vec3(-0.20f, 0.75f, 1.f)) * glm::length(high - low) * 0.71f;
+        ski::scene::FreeCamera camera(centre + offset, centre);
+        std::cout << "[HILL] " << definition.id << " | " << mesh.indices.size() / 3 << " triangles\n";
 
         ski::platform::WindowConfig cfg;
-        cfg.title  = "Skoki narciarskie 2026/2027  |  SCN-01";
+        cfg.title  = "Skoki narciarskie 2026/2027  |  " + definition.id;
         cfg.width  = 1280;
         cfg.height = 720;
 
@@ -165,7 +185,8 @@ int main() {
             static_cast<VkQueue>(vk.graphics_queue()),
             static_cast<VkQueue>(vk.present_queue()),
             vk.queue_families().graphics,
-            swapchain);
+            swapchain, mesh);
+        renderer.set_view(camera.view());
 
         if (SDL_getenv("SKI_VK02_STRESS") != nullptr) {
             return run_resize_stress(loop, swapchain, renderer);
@@ -177,7 +198,6 @@ int main() {
 
         std::cout << "[APP] Vulkan ready — resize the window freely, Esc to quit\n";
 
-        ski::scene::FreeCamera camera;
         loop.run({
             /* on_fixed_update */ [](const ski::platform::InputDelta& /*d*/, double /*dt*/) {},
             /* on_render       */

@@ -89,3 +89,7 @@ Oczekiwany wynik: `[VK03] FRAMES OK: 120 frames cleared, 0 validation errors`.
 ### SCN-01 — kamera swobodna
 
 WASD porusza kamerą, spacja unosi ją, a lewy Ctrl obniża. Przytrzymaj prawy przycisk myszy, żeby się rozglądać. Esc zamyka aplikację.
+
+### HILL-03 — widok skoczni
+
+Uruchom `skoki_app`, aby zobaczyć fikcyjną skocznię K60 z kamerą ustawioną z boku i z góry. Aby wczytać inny profil, podaj ścieżkę do JSON jako pierwszy argument, np. `skoki_app data/hills/training_hill.json` z katalogu projektu. Zmiana profilu wymaga ponownego uruchomienia aplikacji. Ostatni odcinek między węzłami najazdu wyznacza stół progu. Dla najazdu opisanego tylko dwoma węzłami próg zajmuje ostatni krok siatki.

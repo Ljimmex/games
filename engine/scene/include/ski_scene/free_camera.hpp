@@ -8,6 +8,13 @@
 namespace ski::scene {
 class FreeCamera {
 public:
+    FreeCamera() = default;
+    FreeCamera(glm::vec3 position, glm::vec3 target) : position_(position) {
+        const auto delta = target - position;
+        yaw_ = std::atan2(delta.x, -delta.z);
+        pitch_ = std::atan2(delta.y, std::hypot(delta.x, delta.z));
+    }
+
     void update(const platform::InputState& input, float dt) {
         if (input.mouse_right) {
             yaw_ += input.mouse_dx * 0.0025f;

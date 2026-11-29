@@ -1,0 +1,100 @@
+{
+  "id": "training-hill",
+  "homologationId": "fictional-test-only",
+  "revision": "1",
+  "license": "CC0-1.0",
+  "source": "Original fictional geometry for ski_sim tests",
+  "k": 30,
+  "hs": 34,
+  "basePoints": 60,
+  "pointsPerMeter": 2.4,
+  "gateFactor": 5,
+  "headFactor": 6,
+  "tailFactor": 7.2,
+  "inrun": [
+    {
+      "x": -25.0,
+      "y": 13.0,
+      "width": 3.0,
+      "slope": -0.65
+    },
+    {
+      "x": -6.0,
+      "y": 1.3,
+      "width": 3.0,
+      "slope": -0.26
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "width": 3.0,
+      "slope": -0.195
+    }
+  ],
+  "landing": [
+    {
+      "x": 0.0,
+      "y": -1.3,
+      "width": 6.0,
+      "slope": -0.13
+    },
+    {
+      "x": 17.5,
+      "y": -9.75,
+      "width": 11.25,
+      "slope": -0.78
+    },
+    {
+      "x": 34.0,
+      "y": -18.85,
+      "width": 14.25,
+      "slope": -0.26
+    }
+  ],
+  "outrun": [
+    {
+      "x": 34.0,
+      "y": -18.85,
+      "width": 14.25,
+      "slope": -0.26
+    },
+    {
+      "x": 47.5,
+      "y": -20.150000000000002,
+      "width": 15.75,
+      "slope": 0.0
+    }
+  ],
+  "gates": [
+    {
+      "number": 1,
+      "sInrunMeters": 8
+    },
+    {
+      "number": 2,
+      "sInrunMeters": 5
+    }
+  ],
+  "windZones": [
+    {
+      "startX": 0.0,
+      "endX": 16.0,
+      "weight": 1
+    },
+    {
+      "startX": 16.0,
+      "endX": 34.0,
+      "weight": 1
+    }
+  ],
+  "measuredMarkers": [
+    {
+      "x": 27.5,
+      "distanceMeters": 30
+    },
+    {
+      "x": 29.75,
+      "distanceMeters": 34
+    }
+  ]
+}

@@ -17,7 +17,7 @@ std::string vk_error(const char* what, VkResult result) {
 
 Renderer::Renderer(VkInstance instance, VkDevice device, VkPhysicalDevice gpu,
                    VkQueue graphics_queue, VkQueue present_queue,
-                   uint32_t graphics_family, Swapchain& swapchain)
+                   uint32_t graphics_family, Swapchain& swapchain, const sim::hill::MeshData& mesh)
     : m_instance(instance),
       m_device(device),
       m_gpu(gpu),
@@ -30,13 +30,13 @@ Renderer::Renderer(VkInstance instance, VkDevice device, VkPhysicalDevice gpu,
 
     try {
         create_frames();
-        create_cube_resources();
+        create_mesh_resources(mesh);
         create_shader_modules();
         create_pipeline_layout();
     } catch (...) {
         destroy_pipeline_layout();
         destroy_shader_modules();
-        destroy_cube_resources();
+        destroy_mesh_resources();
         destroy_frames();
         throw;
     }
@@ -54,7 +54,7 @@ Renderer::~Renderer() {
     destroy_pipeline();
     destroy_pipeline_layout();
     destroy_shader_modules();
-    destroy_cube_resources();
+    destroy_mesh_resources();
     destroy_frames();
     destroy_present_semaphores();
 }
@@ -309,11 +309,16 @@ void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     const VkDeviceSize offset = 0;
-    vkCmdBindVertexBuffers(cmd, 0, 1, &m_vertices.handle, &offset);
-    vkCmdBindIndexBuffer(cmd, m_indices.handle, 0, VK_INDEX_TYPE_UINT16);
+    vkCmdBindVertexBuffers(cmd, 0, 1, &m_mesh.vertices.handle, &offset);
+    vkCmdBindIndexBuffer(cmd, m_mesh.indices.handle, 0, VK_INDEX_TYPE_UINT32);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline_layout,
                             0, 1, &m_frames[m_ring.slot()].descriptor, 0, nullptr);
-    vkCmdDrawIndexed(cmd, k_index_count, 1, 0, 0, 0);
+    for (uint32_t surface = 0; surface < m_mesh.surfaces.size(); ++surface) {
+        const auto range = m_mesh.surfaces[surface];
+        vkCmdPushConstants(cmd, m_pipeline_layout, VK_SHADER_STAGE_FRAGMENT_BIT,
+                           0, sizeof(surface), &surface);
+        vkCmdDrawIndexed(cmd, range.count, 1, range.first, 0, 0);
+    }
 
     vkCmdEndRendering(cmd);
 

@@ -9,6 +9,7 @@ public:
     // x is in metres. Queries outside the closed domain throw std::out_of_range.
     [[nodiscard]] ProfilePoint sample(double x) const;
     [[nodiscard]] double angle_radians(double x) const;
+    [[nodiscard]] const std::vector<ProfilePoint>& knots() const { return points_; }
     [[nodiscard]] double min_x() const { return points_.front().x; }
     [[nodiscard]] double max_x() const { return points_.back().x; }
 

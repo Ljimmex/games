@@ -4,6 +4,7 @@ add_executable(ski_sim_tests
     test_ski_sim.cpp
     test_hill_definition.cpp
     test_hill_profile.cpp
+    test_hill_mesh.cpp
 )
 
 target_link_libraries(ski_sim_tests

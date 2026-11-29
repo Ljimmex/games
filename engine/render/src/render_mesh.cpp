@@ -1,7 +1,6 @@
 #include "ski_render/renderer.hpp"
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
-#include <array>
 #include <stdexcept>
 #include <string>
 
@@ -27,8 +26,7 @@ Renderer::Buffer Renderer::create_buffer(VkDeviceSize size, VkBufferUsageFlags u
     return buffer;
 }
 
-void Renderer::create_cube_resources() {
-    m_view = glm::translate(glm::mat4(1.f), glm::vec3(0, 0, -5));
+void Renderer::create_mesh_resources(const sim::hill::MeshData& mesh) {
     VmaAllocatorCreateInfo allocator{};
     allocator.instance = m_instance;
     allocator.device = m_device;
@@ -36,32 +34,26 @@ void Renderer::create_cube_resources() {
     allocator.vulkanApiVersion = VK_API_VERSION_1_3;
     check(vmaCreateAllocator(&allocator, &m_allocator), "vmaCreateAllocator");
 
-    constexpr float vertices[][3] = {
-        {-1,-1,-1}, {1,-1,-1}, {1,1,-1}, {-1,1,-1},
-        {-1,-1, 1}, {1,-1, 1}, {1,1, 1}, {-1,1, 1}
-    };
-    constexpr uint16_t indices[] = {
-        0,2,1, 0,3,2, 4,5,6, 4,6,7, 0,1,5, 0,5,4,
-        3,7,6, 3,6,2, 0,4,7, 0,7,3, 1,2,6, 1,6,5
-    };
-    static_assert(std::size(indices) == k_index_count);
-    m_vertices = create_buffer(sizeof(vertices), VK_BUFFER_USAGE_TRANSFER_DST_BIT |
+    const VkDeviceSize vertex_bytes = mesh.vertices.size() * sizeof(sim::hill::MeshVertex);
+    const VkDeviceSize index_bytes = mesh.indices.size() * sizeof(uint32_t);
+    m_mesh.surfaces = mesh.surfaces;
+    m_mesh.vertices = create_buffer(vertex_bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT |
                                VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, false);
-    m_indices = create_buffer(sizeof(indices), VK_BUFFER_USAGE_TRANSFER_DST_BIT |
+    m_mesh.indices = create_buffer(index_bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT |
                               VK_BUFFER_USAGE_INDEX_BUFFER_BIT, false);
-    Buffer staging = create_buffer(sizeof(vertices) + sizeof(indices), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true);
+    Buffer staging = create_buffer(vertex_bytes + index_bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true);
     try {
-        check(vmaCopyMemoryToAllocation(m_allocator, vertices, staging.memory, 0, sizeof(vertices)), "stage vertices");
-        check(vmaCopyMemoryToAllocation(m_allocator, indices, staging.memory, sizeof(vertices), sizeof(indices)), "stage indices");
+        check(vmaCopyMemoryToAllocation(m_allocator, mesh.vertices.data(), staging.memory, 0, vertex_bytes), "stage vertices");
+        check(vmaCopyMemoryToAllocation(m_allocator, mesh.indices.data(), staging.memory, vertex_bytes, index_bytes), "stage indices");
         auto cmd = m_frames.front().command_buffer;
         VkCommandBufferBeginInfo begin{};
         begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
         begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         check(vkBeginCommandBuffer(cmd, &begin), "begin mesh upload");
-        VkBufferCopy vertex_copy{0, 0, sizeof(vertices)};
-        VkBufferCopy index_copy{sizeof(vertices), 0, sizeof(indices)};
-        vkCmdCopyBuffer(cmd, staging.handle, m_vertices.handle, 1, &vertex_copy);
-        vkCmdCopyBuffer(cmd, staging.handle, m_indices.handle, 1, &index_copy);
+        VkBufferCopy vertex_copy{0, 0, vertex_bytes};
+        VkBufferCopy index_copy{vertex_bytes, 0, index_bytes};
+        vkCmdCopyBuffer(cmd, staging.handle, m_mesh.vertices.handle, 1, &vertex_copy);
+        vkCmdCopyBuffer(cmd, staging.handle, m_mesh.indices.handle, 1, &index_copy);
         VkMemoryBarrier barrier{};
         barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
         barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -87,7 +79,7 @@ void Renderer::create_cube_resources() {
     layout.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     layout.bindingCount = 1;
     layout.pBindings = &binding;
-    check(vkCreateDescriptorSetLayout(m_device, &layout, nullptr, &m_set_layout), "create cube set layout");
+    check(vkCreateDescriptorSetLayout(m_device, &layout, nullptr, &m_set_layout), "create mesh set layout");
 
     VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, k_frames_in_flight};
     VkDescriptorPoolCreateInfo pool{};
@@ -95,7 +87,7 @@ void Renderer::create_cube_resources() {
     pool.maxSets = k_frames_in_flight;
     pool.poolSizeCount = 1;
     pool.pPoolSizes = &size;
-    check(vkCreateDescriptorPool(m_device, &pool, nullptr, &m_descriptor_pool), "create cube descriptor pool");
+    check(vkCreateDescriptorPool(m_device, &pool, nullptr, &m_descriptor_pool), "create mesh descriptor pool");
     for (auto& frame : m_frames) {
         frame.uniform = create_buffer(sizeof(glm::mat4), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true);
         VkDescriptorSetAllocateInfo set{};
@@ -103,7 +95,7 @@ void Renderer::create_cube_resources() {
         set.descriptorPool = m_descriptor_pool;
         set.descriptorSetCount = 1;
         set.pSetLayouts = &m_set_layout;
-        check(vkAllocateDescriptorSets(m_device, &set, &frame.descriptor), "allocate cube descriptor");
+        check(vkAllocateDescriptorSets(m_device, &set, &frame.descriptor), "allocate mesh descriptor");
         VkDescriptorBufferInfo buffer{frame.uniform.handle, 0, sizeof(glm::mat4)};
         VkWriteDescriptorSet write{};
         write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -146,15 +138,15 @@ void Renderer::destroy_depth() noexcept {
     m_depth_memory = nullptr;
 }
 
-void Renderer::destroy_cube_resources() noexcept {
+void Renderer::destroy_mesh_resources() noexcept {
     if (!m_allocator) return;
     destroy_depth();
     vkDestroyDescriptorPool(m_device, m_descriptor_pool, nullptr);
     vkDestroyDescriptorSetLayout(m_device, m_set_layout, nullptr);
     for (auto& frame : m_frames)
         vmaDestroyBuffer(m_allocator, frame.uniform.handle, frame.uniform.memory);
-    vmaDestroyBuffer(m_allocator, m_indices.handle, m_indices.memory);
-    vmaDestroyBuffer(m_allocator, m_vertices.handle, m_vertices.memory);
+    vmaDestroyBuffer(m_allocator, m_mesh.indices.handle, m_mesh.indices.memory);
+    vmaDestroyBuffer(m_allocator, m_mesh.vertices.handle, m_mesh.vertices.memory);
     vmaDestroyAllocator(m_allocator);
 }
 
@@ -162,9 +154,7 @@ void Renderer::update_uniform(Frame& frame) {
     const auto extent = m_swapchain->extent();
     auto projection = glm::perspectiveRH_ZO(glm::radians(60.f), float(extent.width) / float(extent.height), 0.1f, 500.f);
     projection[1][1] *= -1;
-    const float seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - m_start).count();
-    const auto model = glm::rotate(glm::mat4(1), seconds, glm::normalize(glm::vec3(1, 2, 0)));
-    const auto mvp = projection * m_view * model;
-    check(vmaCopyMemoryToAllocation(m_allocator, &mvp, frame.uniform.memory, 0, sizeof(mvp)), "update cube transform");
+    const auto mvp = projection * m_view;
+    check(vmaCopyMemoryToAllocation(m_allocator, &mvp, frame.uniform.memory, 0, sizeof(mvp)), "update mesh transform");
 }
 } // namespace ski::render

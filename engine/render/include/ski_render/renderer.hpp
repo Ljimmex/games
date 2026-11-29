@@ -7,7 +7,7 @@
 
 #include <vk_mem_alloc.h>
 #include <glm/mat4x4.hpp>
-#include <chrono>
+#include "ski_sim/hill/mesh_data.hpp"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -15,7 +15,7 @@
 
 namespace ski::render {
 
-/// Draws an indexed, depth-tested cube with two frames in flight.
+/// Draws an indexed, depth-tested hill with two frames in flight.
 class Renderer {
 public:
     static constexpr uint32_t k_frames_in_flight = 2;
@@ -31,7 +31,7 @@ public:
     /// outlive the renderer.
     Renderer(VkInstance instance, VkDevice device, VkPhysicalDevice gpu,
              VkQueue graphics_queue, VkQueue present_queue,
-             uint32_t graphics_family, Swapchain& swapchain);
+             uint32_t graphics_family, Swapchain& swapchain, const sim::hill::MeshData& mesh);
     ~Renderer();
 
     Renderer(const Renderer&)            = delete;
@@ -90,18 +90,19 @@ private:
 
     glm::mat4 m_view{1.f};
     VmaAllocator m_allocator{};
-    Buffer m_vertices{}, m_indices{};
+    struct RenderMesh {
+        Buffer vertices, indices;
+        std::array<sim::hill::IndexRange, 4> surfaces{};
+    };
+    RenderMesh m_mesh{};
     VkDescriptorSetLayout m_set_layout{};
     VkDescriptorPool m_descriptor_pool{};
     VkImage m_depth{};
     VkImageView m_depth_view{};
     VmaAllocation m_depth_memory{};
     static constexpr VkFormat k_depth_format = VK_FORMAT_D16_UNORM;
-    static constexpr uint32_t k_index_count = 36;
-    std::chrono::steady_clock::time_point m_start = std::chrono::steady_clock::now();
-
-    void create_cube_resources();
-    void destroy_cube_resources() noexcept;
+    void create_mesh_resources(const sim::hill::MeshData& mesh);
+    void destroy_mesh_resources() noexcept;
     void rebuild_depth();
     void destroy_depth() noexcept;
     Buffer create_buffer(VkDeviceSize size, VkBufferUsageFlags usage, bool host);

@@ -1,6 +1,6 @@
 #include "ski_render/renderer.hpp"
-#include "cube.vert.spv.hpp"
-#include "cube.frag.spv.hpp"
+#include "hill.vert.spv.hpp"
+#include "hill.frag.spv.hpp"
 
 #include <span>
 #include <stdexcept>
@@ -27,8 +27,8 @@ VkShaderModule make_shader(VkDevice device, std::span<const uint32_t> code) {
 } // namespace
 
 void Renderer::create_shader_modules() {
-    m_vert_module = make_shader(m_device, shaders::k_cube_vert_spv);
-    m_frag_module = make_shader(m_device, shaders::k_cube_frag_spv);
+    m_vert_module = make_shader(m_device, shaders::k_hill_vert_spv);
+    m_frag_module = make_shader(m_device, shaders::k_hill_frag_spv);
 }
 
 void Renderer::destroy_shader_modules() noexcept {
@@ -39,6 +39,9 @@ void Renderer::destroy_shader_modules() noexcept {
 void Renderer::create_pipeline_layout() {
     VkPipelineLayoutCreateInfo info{};
     info.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    const VkPushConstantRange material{VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(uint32_t)};
+    info.pushConstantRangeCount = 1;
+    info.pPushConstantRanges = &material;
     info.setLayoutCount = 1;
     info.pSetLayouts = &m_set_layout;
     check(vkCreatePipelineLayout(m_device, &info, nullptr, &m_pipeline_layout),
@@ -68,11 +71,17 @@ void Renderer::ensure_pipeline() {
     };
     VkPipelineVertexInputStateCreateInfo vertices{};
     vertices.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-    const VkVertexInputBindingDescription binding{0, 3 * sizeof(float), VK_VERTEX_INPUT_RATE_VERTEX};
-    const VkVertexInputAttributeDescription attribute{0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0};
-    vertices.vertexBindingDescriptionCount = vertices.vertexAttributeDescriptionCount = 1;
+    using sim::hill::MeshVertex;
+    const VkVertexInputBindingDescription binding{0, sizeof(MeshVertex), VK_VERTEX_INPUT_RATE_VERTEX};
+    const VkVertexInputAttributeDescription attributes[] = {
+        {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(MeshVertex, position)},
+        {1, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(MeshVertex, normal)},
+        {2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(MeshVertex, uv)},
+    };
+    vertices.vertexBindingDescriptionCount = 1;
+    vertices.vertexAttributeDescriptionCount = 3;
     vertices.pVertexBindingDescriptions = &binding;
-    vertices.pVertexAttributeDescriptions = &attribute;
+    vertices.pVertexAttributeDescriptions = attributes;
     VkPipelineDepthStencilStateCreateInfo depth{};
     depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
     depth.depthTestEnable = depth.depthWriteEnable = VK_TRUE;

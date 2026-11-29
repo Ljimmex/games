@@ -73,9 +73,10 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Implementacja `HermiteSpline` / odcinków analitycznych, obliczanie pochodnej (stycznej/kąta), szybkie wyszukiwanie odcinka po `x` oraz budowa tablicy przeliczeniowej długości łuku najazdu (`sInrunMeters`).
   - **DoD:** Ciągłość pozycji i stycznej na granicach odcinków; brak `NaN`; jednostkowe testy długości łuku.
   - **Weryfikacja (30.11.2026):** Linux Debug, 52 asercje w 5 testach HILL-02. Długość i odwzorowanie x ↔ s sprawdzone niezależnie dla prostej i paraboli. CTest: headless 1/1, z silnikiem 2/2.
-- [ ] **HILL-03 — Generator siatki `MeshData` (`tessellate`)** `P0` · *Zależy od: HILL-02, VK-05* · *Sesja 10*
+- [x] **HILL-03 — Generator siatki `MeshData` (`tessellate`)** `P0` · *Zależy od: HILL-02, VK-05* · *Sesja 10*
   - **Zakres:** Próbkowanie profilu co 0,25–1 m, tworzenie przekrojów szerokości, triangulacja, normalne i UV w `MeshData` z oddzieleniem najazdu, progu, zeskoku i wybiegu (bez fałszywych połączeń powierzchni). Przekazanie do `RenderMesh`.
   - **DoD:** Wyrenderowany zeskok i rozbieg bez odwróconych trójkątów i dziur; wczytanie dwóch różnych profili JSON bez rekompilacji.
+  - **Weryfikacja (30.11.2026):** Linux Debug, RADV Renoir. Ten sam plik wykonywalny wyrenderował K60 (580 trójkątów) i K30 (290 trójkątów) po 120 klatek. Test 100 cykli resize/minimize bez błędów walidacji Vulkan. CTest: headless 1/1, z silnikiem 2/2.
 - [ ] **HILL-04 — Kolizje profilu i kalibrowana mapa odległości** `P0` · *Zależy od: HILL-02*
   - **Zakres:** `SampleHeight(x)`, `SampleNormal(x)`, `swept collision` (przecięcie odcinka ruchu z krzywą profilu) oraz `DistanceAtContact` kalibrowane do oznaczeń pomiarowych/homologacyjnych (nie utożsamiane z poziomym `x`).
   - **DoD:** Przykładowe punkty pomiarowe zwracają dokładnie oczekiwaną odległość z pliku definicji; K i HS zgadzają się z danymi referencyjnymi.

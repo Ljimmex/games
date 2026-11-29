@@ -6,6 +6,7 @@ add_library(ski_sim STATIC
     src/sim_info.cpp
     hill/hill_definition.cpp
     hill/hill_profile.cpp
+    hill/mesh_data.cpp
 )
 
 add_library(ski::sim ALIAS ski_sim)
