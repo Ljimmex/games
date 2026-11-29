@@ -24,6 +24,7 @@ struct AppCallbacks {
     OnFixedUpdate on_fixed_update;
     OnRender      on_render;
     OnEvent       on_event;  // optional
+    std::function<void(const InputDelta&, double)> on_frame_input{};  // once per event poll
 };
 
 /// Owns the SDL3 lifecycle (SDL_Init / SDL_Quit) and runs the main loop.

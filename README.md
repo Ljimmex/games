@@ -85,3 +85,7 @@ $env:SKI_VK03_FRAMES = "120"
 ```
 
 Oczekiwany wynik: `[VK03] FRAMES OK: 120 frames cleared, 0 validation errors`.
+
+### SCN-01 — kamera swobodna
+
+WASD porusza kamerą, spacja unosi ją, a lewy Ctrl obniża. Przytrzymaj prawy przycisk myszy, żeby się rozglądać. Esc zamyka aplikację.

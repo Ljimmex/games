@@ -18,20 +18,25 @@ add_test(NAME ski_sim_tests COMMAND ski_sim_tests)
 # loader, no SDL). Built only when the engine (and thus Vulkan headers) is on.
 if(SKI_BUILD_ENGINE)
     find_package(VulkanHeaders CONFIG REQUIRED)
+    find_package(glm CONFIG REQUIRED)
 
     add_executable(ski_render_tests
         test_swapchain.cpp
         test_frame_sync.cpp
+        test_free_camera.cpp
     )
 
     target_include_directories(ski_render_tests
         PRIVATE
             ${CMAKE_SOURCE_DIR}/engine/render/include
+            ${CMAKE_SOURCE_DIR}/engine/scene/include
+            ${CMAKE_SOURCE_DIR}/engine/platform/include
     )
 
     target_link_libraries(ski_render_tests
         PRIVATE
             Vulkan::Headers
+            glm::glm
             Catch2::Catch2WithMain
     )
 

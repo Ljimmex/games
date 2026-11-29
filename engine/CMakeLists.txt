@@ -66,6 +66,7 @@ add_library(ski::engine ALIAS ski_engine)
 
 target_include_directories(ski_engine
     PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/scene/include
         ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE
         ${MINIAUDIO_INCLUDE_DIRS}

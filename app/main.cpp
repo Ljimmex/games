@@ -1,6 +1,7 @@
 #include "ski_engine/engine_stub.hpp"
 #include "ski_platform/app_loop.hpp"
 #include "ski_render/renderer.hpp"
+#include "ski_scene/free_camera.hpp"
 #include "ski_render/swapchain.hpp"
 #include "ski_render/vk_context.hpp"
 #include "ski_sim/sim_info.hpp"
@@ -130,7 +131,7 @@ int main() {
         ski::platform::AppLoop loop;
 
         ski::platform::WindowConfig cfg;
-        cfg.title  = "Skoki narciarskie 2026/2027  |  VK-05";
+        cfg.title  = "Skoki narciarskie 2026/2027  |  SCN-01";
         cfg.width  = 1280;
         cfg.height = 720;
 
@@ -176,13 +177,18 @@ int main() {
 
         std::cout << "[APP] Vulkan ready — resize the window freely, Esc to quit\n";
 
+        ski::scene::FreeCamera camera;
         loop.run({
             /* on_fixed_update */ [](const ski::platform::InputDelta& /*d*/, double /*dt*/) {},
             /* on_render       */
             [&](double /*alpha*/) {
                 renderer.draw_frame(window_extent(loop.window()));
             },
-            /* on_event        */ nullptr
+            /* on_event        */ nullptr,
+            [&](const ski::platform::InputDelta& input, double dt) {
+                camera.update(input.current, static_cast<float>(dt));
+                renderer.set_view(camera.view());
+            }
         });
 
         renderer.wait_idle();

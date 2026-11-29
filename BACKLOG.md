@@ -53,9 +53,10 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Integracja VMA, staging upload, vertex/index buffer, depth buffer, uniform buffer dla macierzy kamery.
   - **DoD:** Obracający się sześcian z poprawnym depth testem, brak wycieków w VMA przy zamykaniu.
   - **Weryfikacja (30.11.2026):** Linux Debug, RADV Renoir, 120 klatek i 100 cykli resize/minimize. Zero błędów walidacji i asercji VMA przy zamykaniu.
-- [ ] **SCN-01 — Kamera swobodna i macierze GLM** `P0` · *Zależy od: VK-05* · *Sesja 08*
+- [x] **SCN-01 — Kamera swobodna i macierze GLM** `P0` · *Zależy od: VK-05* · *Sesja 08*
   - **Zakres:** Kamera w `engine/scene/` oparta na GLM, podpięta pod input z `engine/platform/`.
   - **DoD:** Swobodny lot kamerą po scenie z sześcianem; 10 minut stabilnej pracy w Debug z validation layers.
+  - **Weryfikacja (30.11.2026):** Linux Debug, RADV Renoir. Automatyczne wejście W/S przez 600 s, 36 022 klatki, aktywna warstwa Khronos bez błędów walidacji. Testy jednostkowe sprawdzają ruch po przekątnej i obrót myszą.
 
 ---
 

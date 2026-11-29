@@ -95,6 +95,11 @@ void AppLoop::poll_events(bool& should_quit) {
             should_quit = true;
             break;
 
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            m_input_current = {};
+            SDL_SetWindowRelativeMouseMode(SDL_GetWindowFromID(ev.window.windowID), false);
+            break;
+
         case SDL_EVENT_WINDOW_MINIMIZED:
             break;  // handled via is_minimized() query in render path
 
@@ -106,6 +111,7 @@ void AppLoop::poll_events(bool& should_quit) {
             const bool rep = (ev.key.repeat != 0);
             if (!rep) {
                 switch (ev.key.scancode) {
+                case SDL_SCANCODE_LCTRL:  m_input_current.key_ctrl = true; break;
                 case SDL_SCANCODE_SPACE:  m_input_current.key_space  = true; break;
                 case SDL_SCANCODE_W:      m_input_current.key_w      = true; break;
                 case SDL_SCANCODE_S:      m_input_current.key_s      = true; break;
@@ -125,6 +131,7 @@ void AppLoop::poll_events(bool& should_quit) {
 
         case SDL_EVENT_KEY_UP: {
             switch (ev.key.scancode) {
+            case SDL_SCANCODE_LCTRL:  m_input_current.key_ctrl = false; break;
             case SDL_SCANCODE_SPACE:  m_input_current.key_space  = false; break;
             case SDL_SCANCODE_W:      m_input_current.key_w      = false; break;
             case SDL_SCANCODE_S:      m_input_current.key_s      = false; break;
@@ -148,12 +155,18 @@ void AppLoop::poll_events(bool& should_quit) {
 
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
             if (ev.button.button == SDL_BUTTON_LEFT)  m_input_current.mouse_left  = true;
-            if (ev.button.button == SDL_BUTTON_RIGHT) m_input_current.mouse_right = true;
+            if (ev.button.button == SDL_BUTTON_RIGHT) {
+                m_input_current.mouse_right = true;
+                SDL_SetWindowRelativeMouseMode(SDL_GetWindowFromID(ev.button.windowID), true);
+            }
             break;
 
         case SDL_EVENT_MOUSE_BUTTON_UP:
             if (ev.button.button == SDL_BUTTON_LEFT)  m_input_current.mouse_left  = false;
-            if (ev.button.button == SDL_BUTTON_RIGHT) m_input_current.mouse_right = false;
+            if (ev.button.button == SDL_BUTTON_RIGHT) {
+                m_input_current.mouse_right = false;
+                SDL_SetWindowRelativeMouseMode(SDL_GetWindowFromID(ev.button.windowID), false);
+            }
             break;
 
         // --- Gamepad hotplug -------------------------------------------
@@ -224,6 +237,8 @@ void AppLoop::run(AppCallbacks callbacks, TimingConfig timing) {
         should_quit = pump_events();
 
         InputDelta delta{ m_input_current, m_input_previous };
+
+        if (callbacks.on_frame_input) callbacks.on_frame_input(delta, frame_time);
 
         // ---- Fixed updates ----------------------------------------------
         while (accumulator >= timing.fixed_dt_seconds) {

@@ -45,6 +45,8 @@ public:
     bool draw_frame(VkExtent2D window_extent) { return draw_frame(window_extent, ClearColor{}); }
     bool draw_frame(VkExtent2D window_extent, const ClearColor& color);
 
+    void set_view(const glm::mat4& view) noexcept { m_view = view; }
+
     /// Waits for all submitted work and drains the retire queue.
     void wait_idle();
 
@@ -86,6 +88,7 @@ private:
     VkPipeline       m_pipeline        = VK_NULL_HANDLE;
     VkFormat         m_pipeline_format = VK_FORMAT_UNDEFINED;
 
+    glm::mat4 m_view{1.f};
     VmaAllocator m_allocator{};
     Buffer m_vertices{}, m_indices{};
     VkDescriptorSetLayout m_set_layout{};

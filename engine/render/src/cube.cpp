@@ -28,6 +28,7 @@ Renderer::Buffer Renderer::create_buffer(VkDeviceSize size, VkBufferUsageFlags u
 }
 
 void Renderer::create_cube_resources() {
+    m_view = glm::translate(glm::mat4(1.f), glm::vec3(0, 0, -5));
     VmaAllocatorCreateInfo allocator{};
     allocator.instance = m_instance;
     allocator.device = m_device;
@@ -161,10 +162,9 @@ void Renderer::update_uniform(Frame& frame) {
     const auto extent = m_swapchain->extent();
     auto projection = glm::perspectiveRH_ZO(glm::radians(60.f), float(extent.width) / float(extent.height), 0.1f, 500.f);
     projection[1][1] *= -1;
-    const auto view = glm::lookAtRH(glm::vec3(0, 0, 5), glm::vec3(0), glm::vec3(0, 1, 0));
     const float seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - m_start).count();
     const auto model = glm::rotate(glm::mat4(1), seconds, glm::normalize(glm::vec3(1, 2, 0)));
-    const auto mvp = projection * view * model;
+    const auto mvp = projection * m_view * model;
     check(vmaCopyMemoryToAllocation(m_allocator, &mvp, frame.uniform.memory, 0, sizeof(mvp)), "update cube transform");
 }
 } // namespace ski::render
