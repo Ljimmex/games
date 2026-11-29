@@ -1,0 +1,42 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "skoki-narciarskie-2026",
+  "version-string": "0.1.0",
+  "description": "Independent C++20 / Vulkan 1.3 ski jumping simulator (season 2026/2027)",
+  "builtin-baseline": "ba33ef1a2fb3c6519e819cd767bb8fd1677f1323",
+  "dependencies": [
+    "glm",
+    "nlohmann-json",
+    "sqlite3",
+    "catch2"
+  ],
+  "default-features": [
+    "engine"
+  ],
+  "features": {
+    "engine": {
+      "description": "SDL3, Vulkan 1.3, VMA, glTF, audio and debug UI dependencies",
+      "dependencies": [
+        {
+          "name": "sdl3",
+          "features": [
+            "vulkan"
+          ]
+        },
+        "vulkan-headers",
+        "vulkan-loader",
+        "vulkan-memory-allocator",
+        "fastgltf",
+        "stb",
+        "miniaudio",
+        {
+          "name": "imgui",
+          "features": [
+            "sdl3-binding",
+            "vulkan-binding"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,34 @@
+# Build artifacts
+build/
+out/
+cmake-build-*/
+.vs/
+.vscode/.cache/
+
+# vcpkg
+vcpkg_installed/
+.vcpkg/
+
+# IDE & OS
+.idea/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+.DS_Store
+Thumbs.db
+
+# Compiled / runtime
+*.exe
+*.dll
+*.so
+*.dylib
+*.pdb
+*.ilk
+*.obj
+*.o
+*.spv
+logs/
+saves/
+*.db-wal
+*.db-shm

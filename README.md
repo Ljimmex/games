@@ -1,0 +1,69 @@
+# Skoki narciarskie 2026/2027
+
+Niezależny symulator skoków narciarskich w **C++20** i **Vulkan 1.3+** dla Windows i Linux.
+
+- [Dokumentacja projektu](01_Skoki_narciarskie_Dokumentacja_projektu%20(2).pdf)
+- [Roadmap produkcji](02_Skoki_narciarskie_Roadmap.pdf)
+- [Backlog produkcyjny](BACKLOG.md)
+
+## Architektura modułów
+
+```text
+app/                 # start, menu, orkiestracja
+engine/platform/     # SDL3, okno, wejście, audio (miniaudio)
+engine/render/       # Vulkan 1.3 (Vulkan-Hpp, VMA), shadery, renderer 2D/UI
+engine/scene/        # kamera, transformacje, siatki
+sim/hill/            # profil skoczni, dystans, kolizje (brak zależności od Vulkan/SDL)
+sim/physics/         # najazd, lot, lądowanie (fixed timestep 120 Hz)
+sim/competition/     # punktacja, zasady FIS, jury, formaty zawodów
+sim/career/          # AI, kalendarze, rankingi, zapis
+data/                # wersjonowane JSON, modele, schematy SQL
+tools/               # hill editor, walidatory
+tests/               # testy jednostkowe i integracyjne (Catch2, headless)
+```
+
+> **Zasada izolacji:** biblioteka `ski_sim` (`sim/*`) nie linkuje Vulkan ani SDL, dzięki czemu całą symulację, punktację i konkursy AI można uruchamiać i testować headless.
+
+## Wymagania narzędziowe
+
+- Kompilator **C++20** (MSVC 2022+, Clang 16+ lub GCC 12+)
+- **CMake** 3.25+ oraz **Ninja**
+- **vcpkg** (`VCPKG_ROOT` ustawione w środowisku) — tryb manifestowy (`vcpkg.json`) z zablokowanymi wersjami zależności
+- **Vulkan SDK** 1.3+ (dla pełnego builda z silnikiem 3D; testy `ski_sim` działają bez GPU i bez Vulkan SDK)
+
+### Szybka instalacja narzędzi na Windows (PowerShell)
+
+```powershell
+winget install Kitware.CMake Ninja-build.Ninja KhronosGroup.VulkanSDK
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+```
+
+Przed budowaniem przez `Ninja` na Windows załaduj środowisko MSVC (w tym samym katalogu):
+```powershell
+& "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+```
+
+Dla **vcpkg**:
+```powershell
+git clone https://github.com/microsoft/vcpkg.git C:\vcpkg
+C:\vcpkg\bootstrap-vcpkg.bat
+setx VCPKG_ROOT C:\vcpkg
+```
+
+## Budowanie i testy
+
+### 1. Tryb pełny (silnik + symulacja, przez vcpkg + CMakePresets)
+
+```bash
+cmake --preset windows-debug   # lub linux-debug
+cmake --build --preset windows-debug
+ctest --preset windows-debug --output-on-failure
+```
+
+### 2. Tryb headless (`ski_sim` + testy bez GPU, Vulkan i SDL)
+
+```bash
+cmake --preset headless-debug
+cmake --build --preset headless-debug
+ctest --preset headless-debug --output-on-failure
+```

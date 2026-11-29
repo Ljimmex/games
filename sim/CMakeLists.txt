@@ -1,0 +1,23 @@
+find_package(glm CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
+find_package(unofficial-sqlite3 CONFIG REQUIRED)
+
+add_library(ski_sim STATIC
+    src/sim_info.cpp
+)
+
+add_library(ski::sim ALIAS ski_sim)
+
+target_include_directories(ski_sim
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_link_libraries(ski_sim
+    PUBLIC
+        glm::glm
+        nlohmann_json::nlohmann_json
+        unofficial::sqlite3::sqlite3
+)
+
+ski_apply_project_options(ski_sim)
