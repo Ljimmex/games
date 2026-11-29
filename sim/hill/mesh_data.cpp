@@ -58,12 +58,7 @@ MeshData tessellate(const HillProfile& profile, double step) {
     const auto& landing = profile.landing();
     const auto& outrun = profile.outrun();
     append_strip(mesh, Surface::Landing, landing, landing.min_x(), landing.max_x(), step);
-    const auto seam = mesh.vertices.size();
     append_strip(mesh, Surface::Outrun, outrun, outrun.min_x(), outrun.max_x(), step);
-    // HILL-01 permits a micrometre of authoring tolerance at this join.
-    // Share the boundary coordinates exactly, keeping separate draw ranges.
-    mesh.vertices[seam] = mesh.vertices[seam - 2];
-    mesh.vertices[seam + 1] = mesh.vertices[seam - 1];
     return mesh;
 }
 } // namespace ski::sim::hill

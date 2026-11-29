@@ -77,9 +77,10 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Próbkowanie profilu co 0,25–1 m, tworzenie przekrojów szerokości, triangulacja, normalne i UV w `MeshData` z oddzieleniem najazdu, progu, zeskoku i wybiegu (bez fałszywych połączeń powierzchni). Przekazanie do `RenderMesh`.
   - **DoD:** Wyrenderowany zeskok i rozbieg bez odwróconych trójkątów i dziur; wczytanie dwóch różnych profili JSON bez rekompilacji.
   - **Weryfikacja (30.11.2026):** Linux Debug, RADV Renoir. Ten sam plik wykonywalny wyrenderował K60 (580 trójkątów) i K30 (290 trójkątów) po 120 klatek. Test 100 cykli resize/minimize bez błędów walidacji Vulkan. CTest: headless 1/1, z silnikiem 2/2.
-- [ ] **HILL-04 — Kolizje profilu i kalibrowana mapa odległości** `P0` · *Zależy od: HILL-02*
+- [x] **HILL-04 — Kolizje profilu i kalibrowana mapa odległości** `P0` · *Zależy od: HILL-02*
   - **Zakres:** `SampleHeight(x)`, `SampleNormal(x)`, `swept collision` (przecięcie odcinka ruchu z krzywą profilu) oraz `DistanceAtContact` kalibrowane do oznaczeń pomiarowych/homologacyjnych (nie utożsamiane z poziomym `x`).
   - **DoD:** Przykładowe punkty pomiarowe zwracają dokładnie oczekiwaną odległość z pliku definicji; K i HS zgadzają się z danymi referencyjnymi.
+  - **Weryfikacja (30.11.2026):** Linux Debug, 86 asercji w 5 testach HILL-04. Kontakt w punktach K i HS odtwarza odległości z obu fikcyjnych definicji JSON. Sprawdzono m.in. styczność, wielokrotne przecięcia w jednym kroku i krawędzie zeskoku. CTest: headless 1/1, z silnikiem 2/2.
 - [ ] **HILL-05 — Elementy wizualne skoczni i kamery** `P0` · *Zależy od: HILL-03, SCN-01*
   - **Zakres:** Pasy K/HS, znaczniki odległości, belki startowe, tory najazdowe, fall line oraz deterministyczne (ziarno RNG) prefaby otoczenia (bandy, schody, siatki, drzewa, wieże, trybuny). Dodanie kamery bocznej obok free camera.
   - **DoD:** Skocznia jest czytelna z kamery bocznej i wygląda identycznie przy tym samym ziarnie RNG.

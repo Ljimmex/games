@@ -59,7 +59,14 @@ double HermiteSpline::angle_radians(double x) const {
 
 HillProfile::HillProfile(const HillDefinition& definition)
     : inrun_(validated(definition).inrun), landing_(definition.landing), outrun_(definition.outrun),
-      arc_{{inrun_.min_x(), 0}} {
+      arc_{{inrun_.min_x(), 0}}, markers_(definition.measuredMarkers) {
+    // The definition accepts a micrometre of seam tolerance. Use the same
+    // boundary for analytical queries as for the rendered landing mesh.
+    if (outrun_.points_[1].x <= landing_.max_x())
+        throw std::invalid_argument("Outrun ends its first span before the landing seam");
+    outrun_.points_.front() = landing_.points_.back();
+    if (!markers_.empty() && markers_.front().x > 0 && markers_.front().distanceMeters > 0)
+        markers_.insert(markers_.begin(), {0, 0});
     for (std::size_t i = 1; i < definition.inrun.size(); ++i)
         append_interval(definition.inrun[i - 1], definition.inrun[i], 0);
     for (const auto& gate : definition.gates)

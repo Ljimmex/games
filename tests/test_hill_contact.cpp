@@ -1,0 +1,109 @@
+#include "ski_sim/hill/hill_profile.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+
+using namespace ski::sim::hill;
+using Catch::Matchers::WithinAbs;
+
+TEST_CASE("Contacts report authored K and HS distances", "[hill-contact]") {
+    for (const auto path : {SKI_TEST_HILL, SKI_TRAINING_HILL}) {
+        const auto def = load_hill(path);
+        const HillProfile hill(def);
+        for (const auto& marker : def.measuredMarkers) {
+            const double h = hill.sample_height(marker.x);
+            const auto hit = hill.sweep_contact({marker.x, h + 2, 0}, {marker.x, h - 6, 0});
+            REQUIRE(hit);
+            REQUIRE_THAT(hit->fraction, WithinAbs(0.25, 1e-12));
+            REQUIRE(hit->position.y == h);
+            REQUIRE(hill.distance_at_contact(hit->position.x) == marker.distanceMeters);
+        }
+        const auto& k = def.measuredMarkers.front();
+        const auto& hs = def.measuredMarkers.back();
+        REQUIRE(hill.distance_at_contact(k.x) == def.k);
+        REQUIRE(hill.distance_at_contact(hs.x) == def.hs);
+        REQUIRE_THAT(hill.distance_at_contact((k.x + hs.x) / 2), WithinAbs((def.k + def.hs) / 2, 1e-12));
+        REQUIRE(hill.distance_at_contact(0) == 0);
+        REQUIRE(hill.distance_at_contact(hill.outrun().max_x()) > def.hs);
+    }
+}
+
+TEST_CASE("Landing queries respect the takeoff drop, width and outrun seam", "[hill-contact]") {
+    const auto def = load_hill(SKI_TEST_HILL);
+    const HillProfile hill(def);
+    REQUIRE(hill.sample_height(0) == def.landing.front().y);
+    REQUIRE_FALSE(hill.sweep_contact({-5, 5, 0}, {-1, -100, 0}));
+    const double seam = hill.outrun().min_x();
+    for (const double x : {0., 12., seam, seam + 4}) {
+        const auto p = (x <= seam ? hill.landing() : hill.outrun()).sample(x);
+        const auto n = hill.sample_normal(x);
+        REQUIRE(n.y > 0);
+        REQUIRE_THAT(n.x + n.y * p.slope, WithinAbs(0, 1e-12));
+        REQUIRE_THAT(std::hypot(n.x, n.y), WithinAbs(1, 1e-12));
+        REQUIRE(hill.sweep_contact({x, p.y + 1, p.width / 2}, {x, p.y - 1, p.width / 2}));
+        REQUIRE_FALSE(hill.sweep_contact({x, p.y + 1, p.width / 2 + 1}, {x, p.y - 1, p.width / 2 + 1}));
+        auto side = hill.sweep_contact({x, p.y - 1, p.width}, {x, p.y - 1, 0});
+        REQUIRE(side);
+        REQUIRE_THAT(side->fraction, WithinAbs(.5, 1e-12));
+        auto resting = hill.sweep_contact({x, p.y, 0}, {x, p.y, 0});
+        REQUIRE(resting);
+        REQUIRE(resting->fraction == 0);
+    }
+    REQUIRE_THROWS_AS(hill.sample_height(-1), std::out_of_range);
+    REQUIRE_THROWS_AS(hill.distance_at_contact(seam + 1000), std::out_of_range);
+    REQUIRE_THROWS_AS(hill.sweep_contact({0, 0, 0}, {0, std::numeric_limits<double>::quiet_NaN(), 0}),
+                      std::invalid_argument);
+}
+
+TEST_CASE("Sweeps find interior crossings and tangencies with both ends in air", "[hill-contact]") {
+    auto def = load_hill(SKI_TEST_HILL);
+    // y = -2 + 4*x - x*x, with a maximum of 2 at x = 2.
+    def.landing = {{0, -2, 8, 4}, {4, -2, 8, -4}};
+    def.outrun = {{4, -2, 8, -4}, {8, -10, 8, 0}};
+    def.measuredMarkers.clear();
+    const HillProfile hill(def);
+    for (double start : {0., 4.}) {
+        const double end = 4 - start;
+        auto crossed = hill.sweep_contact({start, 1, 0}, {end, 1, 0});
+        REQUIRE(crossed);
+        REQUIRE_THAT(crossed->fraction, WithinAbs(.25, 1e-12));
+        auto touch = hill.sweep_contact({start, 2, 0}, {end, 2, 0});
+        REQUIRE(touch);
+        REQUIRE_THAT(touch->fraction, WithinAbs(.5, 1e-12));
+        REQUIRE_FALSE(hill.sweep_contact({start, 2.01, 0}, {end, 2.01, 0}));
+    }
+    REQUIRE_THROWS_AS(hill.distance_at_contact(2), std::domain_error);
+}
+
+TEST_CASE("A long sweep selects the first of three roots in a cubic span", "[hill-contact]") {
+    auto def = load_hill(SKI_TEST_HILL);
+    // y = (x-1)(x-2)(x-3). The earliest contact is at x=1.
+    def.landing = {{0, -6, 4, 11}, {4, 6, 12, 11}};
+    def.outrun = {{4, 6, 12, 11}, {8, 10, 12, 0}};
+    def.measuredMarkers.clear();
+    const HillProfile hill(def);
+    const auto hit = hill.sweep_contact({-2, 0, 0}, {8, 0, 0});
+    REQUIRE(hit);
+    REQUIRE_THAT(hit->position.x, WithinAbs(1, 1e-12));
+    REQUIRE_THAT(hit->fraction, WithinAbs(.3, 1e-12));
+    // At z=4.5 the widening strip only admits the later root x=3.
+    const auto later = hill.sweep_contact({-2, 0, 4.5}, {8, 0, 4.5});
+    REQUIRE(later);
+    REQUIRE_THAT(later->position.x, WithinAbs(3, 1e-12));
+}
+
+TEST_CASE("A tolerated authoring gap is closed for collision and mesh sampling", "[hill-contact]") {
+    auto def = load_hill(SKI_TEST_HILL);
+    const double seam = def.landing.back().x;
+    def.outrun.front().x += 5e-7;
+    const HillProfile hill(def);
+    REQUIRE(hill.outrun().min_x() == seam);
+    const double x = seam + 2e-7;
+    const double h = hill.sample_height(x);
+    const auto hit = hill.sweep_contact({x, h + 1, 0}, {x, h - 1, 0});
+    REQUIRE(hit);
+    REQUIRE_THAT(hit->position.y, WithinAbs(h, 1e-12));
+}

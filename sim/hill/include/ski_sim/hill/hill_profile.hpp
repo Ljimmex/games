@@ -2,7 +2,15 @@
 
 #include "ski_sim/hill/hill_definition.hpp"
 
+#include <glm/vec3.hpp>
+#include <optional>
+
 namespace ski::sim::hill {
+
+struct HillContact {
+    double fraction; // fraction of the movement step in [0, 1]
+    glm::dvec3 position, normal;
+};
 
 class HermiteSpline {
 public:
@@ -27,6 +35,16 @@ public:
     [[nodiscard]] const HermiteSpline& landing() const { return landing_; }
     [[nodiscard]] const HermiteSpline& outrun() const { return outrun_; }
 
+    // The landing surface continues onto the outrun, including directly below the lip.
+    [[nodiscard]] double sample_height(double x) const;
+    [[nodiscard]] glm::dvec3 sample_normal(double x) const;
+    // Earliest contact with terrain inside its authored width. Initial overlap
+    // returns fraction zero and the corresponding point on the surface.
+    [[nodiscard]] std::optional<HillContact> sweep_contact(glm::dvec3 from, glm::dvec3 to) const;
+    // Unrounded metres. Piecewise linear between markers, with a zero anchor
+    // at x=0 when compatible. Extend the nearest calibrated slope at the ends.
+    [[nodiscard]] double distance_at_contact(double x) const;
+
     // s increases from zero at the top to the centreline arc length at takeoff.
     [[nodiscard]] double inrun_length() const { return arc_.back().s; }
     [[nodiscard]] double inrun_s_at_x(double x) const;
@@ -36,6 +54,8 @@ private:
     struct Station { double x, s; };
     HermiteSpline inrun_, landing_, outrun_;
     std::vector<Station> arc_;
+    std::vector<DistanceMarker> markers_;
+    [[nodiscard]] const HermiteSpline& ground(double x) const;
     void append_interval(const ProfilePoint& a, const ProfilePoint& b, unsigned depth);
 };
 

@@ -4,6 +4,7 @@ add_executable(ski_sim_tests
     test_ski_sim.cpp
     test_hill_definition.cpp
     test_hill_profile.cpp
+    test_hill_contact.cpp
     test_hill_mesh.cpp
 )
 
@@ -14,7 +15,8 @@ target_link_libraries(ski_sim_tests
 )
 
 configure_file(${CMAKE_SOURCE_DIR}/data/hills/test_hill.json test_hill.json COPYONLY)
-target_compile_definitions(ski_sim_tests PRIVATE SKI_TEST_HILL="${CMAKE_CURRENT_BINARY_DIR}/test_hill.json")
+configure_file(${CMAKE_SOURCE_DIR}/data/hills/training_hill.json training_hill.json COPYONLY)
+target_compile_definitions(ski_sim_tests PRIVATE SKI_TEST_HILL="${CMAKE_CURRENT_BINARY_DIR}/test_hill.json" SKI_TRAINING_HILL="${CMAKE_CURRENT_BINARY_DIR}/training_hill.json")
 
 ski_apply_project_options(ski_sim_tests)
 

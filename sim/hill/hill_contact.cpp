@@ -1,0 +1,148 @@
+#include "ski_sim/hill/hill_profile.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <numeric>
+#include <ranges>
+#include <stdexcept>
+
+namespace ski::sim::hill {
+namespace {
+// Clip [lo, hi] to the region where a line with endpoint values a,b is >= 0.
+bool clip(double a, double b, double& lo, double& hi) {
+    if (a < 0 && b < 0)
+        return false;
+    if (a < 0)
+        lo = std::max(lo, a / (a - b));
+    if (b < 0)
+        hi = std::min(hi, a / (a - b));
+    return lo <= hi;
+}
+
+glm::dvec3 normal_from_slope(double slope) {
+    const double length = std::hypot(1., slope);
+    return {-slope / length, 1. / length, 0};
+}
+
+// On a single Hermite span the vertical gap is a cubic. Its derivative
+// partitions it into monotone intervals, including touches without a sign change.
+std::optional<double> first_contact(double g0, double g1, double d0, double d1) {
+    constexpr double tolerance = 1e-9; // vertical metres
+    if (g0 <= tolerance)
+        return 0.;
+    const double delta = g1 - g0;
+    const double a = d0 + d1 - 2 * delta;
+    const double b = 3 * delta - 2 * d0 - d1;
+    std::array<double, 3> stops{1, 1, 1};
+    std::size_t count = 0;
+    auto add = [&](double u) {
+        if (u > 0 && u < 1)
+            stops[count++] = u;
+    };
+    if (a == 0) {
+        if (b != 0)
+            add(-d0 / (2 * b));
+    } else {
+        const double disc = std::fma(-3 * a, d0, b * b);
+        if (disc >= 0) {
+            const double q = -b - std::copysign(std::sqrt(disc), b);
+            add(q / (3 * a));
+            if (q != 0)
+                add(d0 / q);
+        }
+    }
+    std::sort(stops.begin(), stops.end());
+    const auto gap = [&](double u) { return u == 1 ? g1 : ((a * u + b) * u + d0) * u + g0; };
+    double lo = 0;
+    for (double hi : stops) {
+        const double end_gap = gap(hi);
+        if (end_gap <= tolerance) {
+            if (end_gap >= 0)
+                return hi;
+            for (int i = 0; i < 54; ++i) {
+                const double mid = std::midpoint(lo, hi);
+                if (gap(mid) > 0)
+                    lo = mid;
+                else
+                    hi = mid;
+            }
+            return hi;
+        }
+        lo = hi;
+        if (hi == 1)
+            break;
+    }
+    return std::nullopt;
+}
+
+std::optional<HillContact> sweep_span(const HermiteSpline& spline, const ProfilePoint& left,
+                                      const ProfilePoint& right, glm::dvec3 from, glm::dvec3 to) {
+    double begin = 0, end = 1;
+    if (!clip(from.x - left.x, to.x - left.x, begin, end) ||
+        !clip(right.x - from.x, right.x - to.x, begin, end))
+        return std::nullopt;
+    const auto x_at = [&](double t) { return std::clamp(std::lerp(from.x, to.x, t), left.x, right.x); };
+    const auto z_at = [&](double t) { return std::lerp(from.z, to.z, t); };
+    const double w0 = spline.sample(x_at(begin)).width * 0.5;
+    const double w1 = spline.sample(x_at(end)).width * 0.5;
+    double lo = 0, hi = 1;
+    if (!clip(w0 - z_at(begin), w1 - z_at(end), lo, hi) || !clip(w0 + z_at(begin), w1 + z_at(end), lo, hi))
+        return std::nullopt;
+    const double t0 = std::lerp(begin, end, lo), t1 = std::lerp(begin, end, hi);
+    const auto p0 = spline.sample(x_at(t0)), p1 = spline.sample(x_at(t1));
+    const double y0 = std::lerp(from.y, to.y, t0), y1 = std::lerp(from.y, to.y, t1);
+    const double dx = p1.x - p0.x, dy = y1 - y0;
+    const auto u = first_contact(y0 - p0.y, y1 - p1.y, dy - dx * p0.slope, dy - dx * p1.slope);
+    if (!u)
+        return std::nullopt;
+    const double t = std::lerp(t0, t1, *u);
+    const auto p = spline.sample(x_at(t));
+    return HillContact{t, {p.x, p.y, z_at(t)}, normal_from_slope(p.slope)};
+}
+} // namespace
+
+const HermiteSpline& HillProfile::ground(double x) const {
+    return x <= landing_.max_x() ? landing_ : outrun_;
+}
+
+double HillProfile::sample_height(double x) const { return ground(x).sample(x).y; }
+
+glm::dvec3 HillProfile::sample_normal(double x) const { return normal_from_slope(ground(x).sample(x).slope); }
+
+std::optional<HillContact> HillProfile::sweep_contact(glm::dvec3 from, glm::dvec3 to) const {
+    for (int axis = 0; axis < 3; ++axis)
+        if (!std::isfinite(from[axis]) || !std::isfinite(to[axis]))
+            throw std::invalid_argument("Non-finite hill sweep");
+    std::optional<HillContact> earliest;
+    for (const auto* spline : {&landing_, &outrun_}) {
+        const auto& knots = spline->knots();
+        auto right = std::ranges::lower_bound(knots, std::min(from.x, to.x), {}, &ProfilePoint::x);
+        if (right == knots.begin())
+            ++right;
+        for (; right != knots.end() && (right - 1)->x <= std::max(from.x, to.x); ++right) {
+            auto hit = sweep_span(*spline, *(right - 1), *right, from, to);
+            if (hit && (!earliest || hit->fraction < earliest->fraction))
+                earliest = hit;
+        }
+    }
+    return earliest;
+}
+
+double HillProfile::distance_at_contact(double x) const {
+    if (!(x >= landing_.min_x() && x <= outrun_.max_x()))
+        throw std::out_of_range("Distance query outside landing and outrun");
+    auto next = std::ranges::lower_bound(markers_, x, {}, &DistanceMarker::x);
+    if (next != markers_.end() && next->x == x)
+        return next->distanceMeters;
+    if (markers_.size() < 2)
+        throw std::domain_error("Insufficient hill distance calibration");
+    if (next == markers_.begin())
+        ++next;
+    if (next == markers_.end())
+        --next;
+    const auto& prev = *(next - 1);
+    return std::max(0.,
+                    std::lerp(prev.distanceMeters, next->distanceMeters, (x - prev.x) / (next->x - prev.x)));
+}
+} // namespace ski::sim::hill
