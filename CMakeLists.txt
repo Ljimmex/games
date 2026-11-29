@@ -32,6 +32,7 @@ endfunction()
 add_subdirectory(sim)
 
 if(SKI_BUILD_ENGINE)
+    include(cmake/SkiShaders.cmake)
     add_subdirectory(engine)
     add_subdirectory(app)
     add_subdirectory(tools)

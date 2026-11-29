@@ -28,7 +28,16 @@ Renderer::Renderer(VkInstance instance, VkDevice device, VkPhysicalDevice gpu,
     m_set_name = reinterpret_cast<PFN_vkSetDebugUtilsObjectNameEXT>(
         vkGetInstanceProcAddr(m_instance, "vkSetDebugUtilsObjectNameEXT"));
 
-    create_frames();
+    try {
+        create_frames();
+        create_shader_modules();
+        create_pipeline_layout();
+    } catch (...) {
+        destroy_pipeline_layout();
+        destroy_shader_modules();
+        destroy_frames();
+        throw;
+    }
 
     log::info("Renderer: " + std::to_string(k_frames_in_flight) +
               " frames in flight, dynamicRendering + synchronization2" +
@@ -40,6 +49,9 @@ Renderer::~Renderer() {
         vkDeviceWaitIdle(m_device);
     }
     m_retire.flush_all();
+    destroy_pipeline();
+    destroy_pipeline_layout();
+    destroy_shader_modules();
     destroy_frames();
     destroy_present_semaphores();
 }
@@ -207,7 +219,7 @@ bool Renderer::recreate_swapchain(VkExtent2D window_extent) {
     return usable;
 }
 
-void Renderer::record_clear(VkCommandBuffer cmd, uint32_t image_index,
+void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
                             const ClearColor& color) const {
     const VkCommandBufferBeginInfo begin_ci{
         VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
@@ -259,6 +271,20 @@ void Renderer::record_clear(VkCommandBuffer cmd, uint32_t image_index,
     rendering.pColorAttachments    = &attachment;
 
     vkCmdBeginRendering(cmd, &rendering);
+
+    const VkExtent2D extent = m_swapchain->extent();
+    const VkViewport viewport{
+        0.0f, 0.0f,
+        static_cast<float>(extent.width), static_cast<float>(extent.height),
+        0.0f, 1.0f,
+    };
+    const VkRect2D scissor{{0, 0}, extent};
+
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &scissor);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
+
     vkCmdEndRendering(cmd);
 
     // Hand the image over to the presentation engine.
@@ -288,6 +314,7 @@ bool Renderer::draw_frame(VkExtent2D window_extent, const ClearColor& color) {
         }
     }
     ensure_present_semaphores();
+    ensure_pipeline();
 
     const uint32_t slot = m_ring.slot();
     Frame& frame = m_frames[slot];
@@ -315,7 +342,7 @@ bool Renderer::draw_frame(VkExtent2D window_extent, const ClearColor& color) {
     vkResetFences(m_device, 1, &frame.in_flight);
     vkResetCommandPool(m_device, frame.command_pool, 0);
 
-    record_clear(frame.command_buffer, image_index, color);
+    record_frame(frame.command_buffer, image_index, color);
 
     VkSemaphoreSubmitInfo wait_info{};
     wait_info.sType     = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;

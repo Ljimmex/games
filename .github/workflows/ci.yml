@@ -25,6 +25,10 @@ jobs:
       - name: Setup Ninja
         uses: seanmiddleditch/gha-setup-ninja@v4
 
+      - name: Set up MSVC for Ninja
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Configure
         run: cmake --preset headless-debug
 
@@ -52,7 +56,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxkbcommon-dev libwayland-dev libvulkan-dev pkg-config
+          sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxkbcommon-dev libwayland-dev libvulkan-dev glslc pkg-config
 
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
@@ -61,6 +65,18 @@ jobs:
 
       - name: Setup Ninja
         uses: seanmiddleditch/gha-setup-ninja@v4
+
+      - name: Set up MSVC for Ninja
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install GLSL compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          vcpkg install 'glslang[tools]:x64-windows' --classic
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$env:VCPKG_ROOT/installed/x64-windows/tools/glslang" >> $env:GITHUB_PATH
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}

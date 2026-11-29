@@ -49,7 +49,8 @@ public:
     };
 
     /// @param sdl_window  Native SDL_Window* (void* to avoid SDL3 header dependency)
-    explicit VkContext(void* sdl_window, Config cfg = {});
+    explicit VkContext(void* sdl_window) : VkContext(sdl_window, Config{}) {}
+    VkContext(void* sdl_window, Config cfg);
     ~VkContext();
 
     VkContext(const VkContext&)            = delete;

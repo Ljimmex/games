@@ -30,14 +30,19 @@ add_library(ski_render STATIC
     render/src/vk_context.cpp
     render/src/swapchain.cpp
     render/src/renderer.cpp
+    render/src/pipeline.cpp
 )
 add_library(ski::render ALIAS ski_render)
+
+# SPIR-V headers generated at build time by cmake/SkiShaders.cmake
+add_dependencies(ski_render ski_shaders)
 
 target_include_directories(ski_render
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/render/include
     PRIVATE
         ${Stb_INCLUDE_DIR}
+        ${SKI_SHADER_INCLUDE_DIR}
 )
 target_link_libraries(ski_render
     PUBLIC

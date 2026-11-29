@@ -13,10 +13,12 @@
 namespace ski::render {
 
 /// VK-03: frame submission with 2 frames in flight.
+/// VK-04: SPIR-V shader modules and a dynamic-rendering triangle pipeline.
 ///
 /// Owns command pools/buffers, per-frame fences, per-frame acquire semaphores
 /// and one present semaphore per swapchain image. Each frame clears the
-/// swapchain image through dynamicRendering + synchronization2.
+/// swapchain image and draws one triangle through dynamicRendering +
+/// synchronization2.
 class Renderer {
 public:
     static constexpr uint32_t k_frames_in_flight = 2;
@@ -43,7 +45,8 @@ public:
     /// Acquires an image, clears it, submits and presents.
     /// Rebuilds the swapchain on resize / OUT_OF_DATE / SUBOPTIMAL.
     /// @return false when the frame was skipped (suspended swapchain or resize).
-    bool draw_frame(VkExtent2D window_extent, const ClearColor& color = {});
+    bool draw_frame(VkExtent2D window_extent) { return draw_frame(window_extent, ClearColor{}); }
+    bool draw_frame(VkExtent2D window_extent, const ClearColor& color);
 
     /// Waits for all submitted work and drains the retire queue.
     void wait_idle();
@@ -74,6 +77,12 @@ private:
     std::vector<VkSemaphore>              m_present_semaphores;
     uint64_t                              m_swapchain_generation = 0;
 
+    VkShaderModule m_vert_module     = VK_NULL_HANDLE;
+    VkShaderModule m_frag_module     = VK_NULL_HANDLE;
+    VkPipelineLayout m_pipeline_layout = VK_NULL_HANDLE;
+    VkPipeline       m_pipeline        = VK_NULL_HANDLE;
+    VkFormat         m_pipeline_format = VK_FORMAT_UNDEFINED;
+
     FrameRing   m_ring{k_frames_in_flight};
     RetireQueue m_retire{k_frames_in_flight};
 
@@ -87,8 +96,15 @@ private:
     void ensure_present_semaphores();
     void destroy_present_semaphores() noexcept;
     bool recreate_swapchain(VkExtent2D window_extent);
-    void record_clear(VkCommandBuffer cmd, uint32_t image_index, const ClearColor& color) const;
+    void record_frame(VkCommandBuffer cmd, uint32_t image_index, const ClearColor& color) const;
     void set_name(VkObjectType type, uint64_t handle, const char* name) const noexcept;
+
+    void create_shader_modules();
+    void destroy_shader_modules() noexcept;
+    void create_pipeline_layout();
+    void ensure_pipeline();
+    void destroy_pipeline() noexcept;
+    void destroy_pipeline_layout() noexcept;
 };
 
 } // namespace ski::render
