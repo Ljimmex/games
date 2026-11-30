@@ -1,13 +1,13 @@
 # Backlog Produkcyjny — Skoki narciarskie 2026/2027
 
-Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).pdf](01_Skoki_narciarskie_Dokumentacja_projektu%20(2).pdf) oraz [02_Skoki_narciarskie_Roadmap.pdf](02_Skoki_narciarskie_Roadmap.pdf) (wydanie bazowe 1.0 z 29.11.2026, aktualizacja planu 1.1 z 30.11.2026).
+Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).pdf](01_Skoki_narciarskie_Dokumentacja_projektu%20(2).pdf) oraz [02_Skoki_narciarskie_Roadmap.pdf](02_Skoki_narciarskie_Roadmap.pdf) (wydanie bazowe 1.0 z 29.11.2026, aktualizacja planu 1.2 z 30.11.2026).
 **Zasada pracy:** jedno zadanie = mały commit + test + dowód ukończenia (log, zrzut ekranu lub wynik CLI). Nie rozpoczynaj zadania z niespełnioną zależnością.
 
 ---
 
 ## Przegląd Epików i Kamieni Milowych
 
-**Rewizja planu 1.1.** Karty poniżej należą do epiku wskazanego przez nagłówek. Pole celu opisuje potrzebę gracza lub systemu, zakres łączy wymagania funkcjonalne i techniczne. S/M/L to złożoność względna (jedna granica modułu / integracja / praca wielosystemowa). DoD każdej nowej karty wymaga spełnienia kryterium akceptacji, przejścia wskazanego testu i dołączenia wyniku do commitu. Szczegółowe kontrakty są na s. 16–22 dokumentu 01, harmonogram i przypadki T01–T34 od s. 16 dokumentu 02.
+**Rewizja planu 1.2.** Karty poniżej należą do epiku wskazanego przez nagłówek. Pole celu opisuje potrzebę gracza lub systemu, zakres łączy wymagania funkcjonalne i techniczne. S/M/L to złożoność względna (jedna granica modułu / integracja / praca wielosystemowa). DoD każdej nowej karty wymaga spełnienia kryterium akceptacji, przejścia wskazanego testu i dołączenia wyniku do commitu. Szczegółowe kontrakty są na s. 16–22 dokumentu 01, harmonogram i przypadki T01–T34 od s. 16 dokumentu 02. Projekt kariery reprezentacyjnej znajduje się na s. 23–28 dokumentu 01. Kolejność prac i przypadki K01–K17 opisano na s. 21–23 dokumentu 02. Podzadania oznaczone sufiksem liczbowym dziedziczą epik, priorytet P1, zależności i DoD karty. Każde ma własny warunek odbioru i test. Kartę można zamknąć po odbiorze wszystkich jej podzadań.
 
 
 | Kamień milowy | Epik / Etap | Priorytet | Szacunek (1 os.) | Główne wyjście |
@@ -18,11 +18,11 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 | **MVP** | E4: Punktacja, pogoda i jury | P0 | 4–7 tyg. *(z E5)* | `ScoringEngine`, `WindField`, `GateService`, `StartController` w CLI |
 | **MVP** | E5: HUD i MVP | P0 | *(razem z E4)* | Renderer 2D, menu, HUD, dźwięk, testy na 5 graczach |
 | **Vertical Slice** | E6–7: Konkurs indywidualny, AI i replay | P0 | 4–7 tyg. | Pełny weekend zawodów z botami headless i odtwarzaczem replay |
-| **Wersja 1.0** | E8: Duety, drużyny, KO i High Five | P1 | 5–9 tyg. *(z E9)* | Strategie formatów drużynowych, par KO, grup, MŚ/lotów |
+| **Wersja 1.0** | E8: Duety, drużyny, KO i High Five | P1 | 6–11 tyg. *(z E9)* | Strategie formatów drużynowych, par KO, grup, MŚ/lotów |
 | **Wersja 1.0** | E9: Puchary, rankingi i limity | P1 | *(razem z E8)* | `RankingLedger`, `QuotaService`, WRL/CRL/ICRL, kalendarz 2026/27 |
-| **Wersja 1.0** | E10: Kariera i trwały zapis | P1 | 10–18 tyg. *(z E11)* | SQLite z migracjami, tryby kariery skoczka, trenera i obserwatora |
+| **Wersja 1.0** | E10: Kariera i trwały zapis | P1 | 11–21 tyg. *(z E11)* | SQLite z migracjami, powołania, rotacje i tryby kariery skoczka, trenera i obserwatora |
 | **Wersja 1.0** | E11: Edytor, skocznie i oprawa | P1 | *(razem z E10)* | `Hill Editor`, biblioteka obiektów, art kit low-poly, mody, LOD |
-| **Wersja 1.0** | E12: Audyt zgodności FIS 2026/27 | P1 | 4–8 tyg. *(z E13)* | Weryfikacja z min. 10 oficjalnymi protokołami FIS |
+| **Wersja 1.0** | E12: Audyt zgodności FIS 2026/27 | P1 | 5–9 tyg. *(z E13)* | Weryfikacja z min. 10 oficjalnymi protokołami FIS |
 | **Wersja 1.0** | E13: QA, optymalizacja i publikacja | P1 | *(razem z E12)* | 1000 konkursów headless, ASan/UBSan, 60 FPS @ 1080p, paczki Win/Linux |
 | **Po premierze** | E14: Funkcje sieciowe i warsztat | P2 | Osobny projekt | Serwer autorytatywny, ligi online, warsztat modów |
 
@@ -192,6 +192,12 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **DoD / akceptacja:** Zwrócony pomiar spełnia warunek, żaden wcześniejszy go nie spełnia. Brak rozwiązania jest osobnym stanem.
   - **Testy:** Niezależna tabela kandydatów dla zera, obu znaków wiatru, zmian belek i granic zaokrąglenia.
 
+- [ ] **RULE-09 — Macierz praw startu 2026/27** `P1` · *Zależy od: RULE-01* · *Złożoność: S*
+  - **Cel:** Rozstrzygnąć, jakie dowody wystarczą dla osoby i formatu.
+  - **Zakres:** Przygotuj dane wejściowe macierzy FIS-01 dla WC M/W, COC M, ICOC W, FC M i wariantów letnich. Wpisz artykuł, okno sezonów, rocznik, kod, wyjątek i stan niejasnej redakcji.
+  - **DoD / akceptacja:** Każda ścieżka ma dowód źródłowy i oczekiwane dopuszczenie, odmowę lub nierozstrzygnięcie.
+  - **Testy:** Granica rocznika, ostatni dzień okna, loty i wyjątek drużynowy z osobnymi wzorcami.
+
 ---
 
 ## E5: HUD i MVP (P0 — Kamień milowy MVP)
@@ -251,6 +257,8 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **AI-01 — Profile zawodników AI i skorelowana forma** `P0` · *Zależy od: COMP-01*
   - **Zakres:** Cechy 0–100 (najazd, wybicie, aerodynamika, balans, telemark, odporność na presję, stabilność, preferowany typ skoczni) oraz forma losowana z korelacją czasową (nie niezależnie co skok).
   - **DoD:** Zawodnicy o lepszych cechach i formie statystycznie wygrywają serie testowe.
+  - **Zakres 1.2:** Rozdziel stan formy od szumu pojedynczego skoku. Eksportuj wersjonowane obserwacje dla selekcji.
+  - **Odbiór i test 1.2:** Przy identycznej historii stan formy jest odtwarzalny. Sprawdź zmianę po urazie i brak podwójnego naliczenia treningu.
 - [ ] **AI-02 — Kontroler AI na wspólnym `PhysicsCore`** `P0` · *Zależy od: AI-01, PHYS-05*
   - **Zakres:** Regulator sterujący najazdem, wybiciem, lotem i lądowaniem przez tę samą fizykę co gracz, z szumem/błędem wynikającym z cech i presji.
   - **DoD:** Realistyczny rozkład odległości i not botów na skoczni kalibracyjnej.
@@ -285,6 +293,22 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Zapisuj co zmianę takt, prognozę, stan klasyfikacji, pomiar wiatru, belki i wartości linii. Wersjonuj kanał i opcję ukrycia.
   - **DoD / akceptacja:** Seek i zmiana kamery przywracają ten sam próg. Stara powtórka bez kanału ukrywa cele.
   - **Testy:** Replay po zmianie lidera, wiatru i rulesetu oraz odczyt starszego pliku.
+
+- [ ] **AI-04 — Ocena wyników, formy i regularności** `P1` · *Zależy od: AI-01, COMP-04* · *Złożoność: M*
+  - **Cel:** Porównać kandydata z różnych cykli i podać pewność oceny.
+  - **Zakres:** Znormalizuj miejsca, punkty, siłę stawki i odchylenie od oczekiwań. Z formy AI-01, treningów, umiejętności i zdrowia zbuduj wektor cech ze znacznikiem czasu.
+  - **DoD / akceptacja:** Skala jest wspólna, a brak obserwacji i pojedyncza porażka mają kontrolowany wpływ.
+  - **Testy:** Próby syntetyczne o tej samej liczbie punktów i różnej sile stawki, debiut bez historii, DNS i brak kwalifikacji.
+  - [ ] **AI-04.1 — Normalizacja między cyklami.** Dla dwóch ręcznie opisanych stawek o różnej sile ta sama liczba punktów daje różne oceny oczekiwanego poziomu wyższego cyklu.
+  - [ ] **AI-04.2 — Ocena bieżącej formy.** Sprawdź rosnący i malejący trend na ustalonych oknach wyników. Usunięcie przyszłej obserwacji zachowuje ocenę z dnia przeglądu.
+  - [ ] **AI-04.3 — Regularność i pewność.** Przy tej samej średniej oceniaj stabilniejszą serię korzystniej. Przy jednym starcie zwróć niską pewność i ogranicz wpływ odstającej obserwacji.
+- [ ] **AI-05 — Profile trenera i stabilność rotacji** `P1` · *Zależy od: AI-04* · *Złożoność: M*
+  - **Cel:** Generować powtarzalny ranking rekomendacji dla kraju.
+  - **Zakres:** Konfiguracja pięciu polityk, wag, minimalnej próby, dwóch progów zmiany, ochrony debiutanta i odstępu przeglądów. Wynik obejmuje powód i ważność rekomendacji.
+  - **DoD / akceptacja:** Profil zmienia preferencje bez zmiany praw FIS. Identyczna migawka oraz seed dają ten sam ranking mimo permutacji wejścia.
+  - **Testy:** Porównanie pięciu profili na jednej stawce, remis, pojedynczy słaby skok i trwały spadek formy.
+  - [ ] **AI-05.1 — Polityki trenerów.** Na tym samym składzie i ziarnie porównaj uszeregowanie młodego i doświadczonego kandydata dla pięciu profili z przygotowaną tabelą.
+  - [ ] **AI-05.2 — Ochrona przed nadmierną rotacją.** Skonfiguruj oddzielne progi, minimalną próbę i odstęp. W K08 pojedyncze potknięcie pozostawia chronionego zawodnika w kadrze.
 
 ---
 
@@ -334,10 +358,16 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **RANK-03 — Niższe cykle i SGP** `P1` · *Zależy od: RANK-01, COMP-08*
   - **Zakres:** COC M, ICOC W, FIS Cup M, SGP M/W z rozdzieleniem rankingów letnich i zimowych oraz obsługą grup narodowych tam, gdzie obowiązują.
   - **DoD:** Niezależne tabele i limity dla każdego cyklu i sezonu.
+  - **Zakres 1.2:** Konfiguracja CupHierarchy wiąże szczebel, płeć, sezon, nawierzchnię i listę opcjonalnych imprez juniorskich/krajowych.
+  - **Odbiór i test 1.2:** GP jest letnim odpowiednikiem najwyższego poziomu. Test przejścia lato/zima przy wielu uprawnieniach zawodnika.
   - **Rozszerzenie 1.1:** Uruchom polityki COMP-06/08 dla COC, ICOC, FIS Cup i SGP na przypiętych wydaniach. Brak zweryfikowanej komórki pozostawia cel niedostępny.
 - [ ] **RANK-04 — Rankingi kroczące (`WRL/CRL/ICRL`) i `QuotaService`** `P1` · *Zależy od: RANK-03*
-  - **Zakres:** Kroczące okresy rankingowe (niezerowane na początku zimy), budowanie snapshotu limitów na granicy okresu, limity gospodarzy, weryfikacja indywidualnych uprawnień zawodnika (a nie tylko wolnego miejsca kadry), bonusy z niższej ligi i awanse FC→COC→WC.
+  - **Zakres:** Kroczące okresy rankingowe (niezerowane na początku zimy), budowanie snapshotu limitów na granicy okresu, limity gospodarzy, rozliczenie bonusów NSA po zakończeniu periodu.
   - **DoD:** Wynik pojedynczego konkursu nie zmienia limitów w środku okresu; testy na granicy okresów przechodzą.
+  - **Zakres 1.2:** Dla właściwego cyklu zasil QuotaService z WRL/CRL/ICRL i wyników periodu. Wersjonuj beneficjenta, przedział ważności i ograniczenia każdego miejsca, limity gospodarza, maksimum i właściwy wariant eventu.
+  - **Odbiór i test 1.2:** Porównaj startową kolumnę oficjalnych list P3 z niezależnymi danymi wzorcowymi. Test zamknięcia periodu, remisu na granicy, bonusu juniora i zmniejszenia puli.
+  - [ ] **RANK-04.1 — Ranking periodu.** Po zamknięciu P2 porównaj ranking ręcznie policzony z wyników ze stanem CRL i punktacją FIS Cup. Reimport tych samych wyników zachowuje wartości.
+  - [ ] **RANK-04.2 — Przydział miejsc na następny period.** Po odbiorze RANK-04.1 porównaj kraj, typ miejsca i ważność przydziału z listą FIS P3. Ponowne przeliczenie po jednym konkursie P3 zachowuje przydział.
 - [ ] **RANK-05 — Importer kalendarzy 2026/27** `P1` · *Zależy od: RANK-02, RANK-03*
   - **Zakres:** Import CSV/JSON osobnych kalendarzy WC M/W, SGP, COC/ICOC/FIS Cup z metadanymi (`hillId`, kategoria, płeć, `formatId`, `periodId`, turniej, nawierzchnia, status, wersja zasad); obsługa konfliktów dat, przesunięć, anulowań i zawodów równoległych.
   - **DoD:** Zmiana pliku kalendarza nie nadpisuje rozpoczętej kariery; raport pokrycia skoczni.
@@ -357,6 +387,17 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **DoD / akceptacja:** Pusta odpowiedź i brak sieci nigdy nie produkują fikcyjnego WR.
   - **Testy:** Test kontraktu z pustą odpowiedzią, niezgodną kategorią i timeoutem.
 
+- [ ] **RANK-09 — AthleteEligibilityService** `P1` · *Zależy od: RULE-09, RANK-01, RANK-03* · *Złożoność: M*
+  - **Cel:** Ocenić osobiste prawo startu w każdym cyklu niezależnie od przydzielonego miejsca.
+  - **Zakres:** Odczytaj kod, rocznik, punkty/miejsca, daty i regułę formatu. Zachowaj źródła oraz wiele równoczesnych uprawnień. Sporne komórki eskaluj do FIS-02.
+  - **DoD / akceptacja:** Przyznanie prawa nie tworzy entry. Pominięcie w składzie nie usuwa ważnego prawa.
+  - **Testy:** FC→COC, COC→WC, ICOC→WC z rozróżnieniem potwierdzonej podstawy i trybu custom, błędny kod i wygasłe okno.
+- [ ] **RANK-10 — Okna zgłoszeń i kolizje terminów** `P1` · *Zależy od: RANK-05* · *Złożoność: M*
+  - **Cel:** Współdzielić dostępność zawodnika między wszystkimi reprezentacjami i cyklami.
+  - **Zakres:** Rozszerz importer o termin zgłoszeń, oficjalne treningi, strefę czasu i rewizję wydarzenia. Zmiana daty lub anulowanie zwalnia albo unieważnia przyszłą rezerwację.
+  - **DoD / akceptacja:** Nie da się przyjąć dwóch zachodzących przedziałów tej samej osoby. Rozpoczęty event zachowuje listę.
+  - **Testy:** Weekend WC/COC, przełożenie po akceptacji, odwołanie i dwie rezerwacje na tę samą chwilę.
+
 ---
 
 ## E10: Kariera i trwały zapis (P1)
@@ -365,20 +406,26 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Tabele z kluczami obcymi: `athlete`, `nation`, `hill`, `event`, `entry`, `round`, `jump`, `score`, `jury_decision`, `result`, `ranking_ledger`, `quota_snapshot`, `save_meta`; wersjonowane migracje schematu.
   - **DoD:** Testy migracji ze starszej wersji bazy oraz integralności kluczy obcych.
 - [ ] **CAR-02 — `CareerController` i system kontroli/sankcji** `P1` · *Zależy od: CAR-01, RANK-04, AI-03*
-  - **Zakres:** Przebieg kalendarza, symulacja dni, rozwój umiejętności i skorelowana forma, selekcja między cyklami, weryfikacja limitów i prawa startu; obsługa statusów kontroli sprzętu (narty, kombinezon, masa/BMI, DSQ, sankcje z osobnych tabel sezonowych bez przypisywania fikcyjnych naruszeń prawdziwym osobom).
+  - **Zakres:** Przebieg kalendarza, symulacja dni, rozwój umiejętności i skorelowana forma, planowanie przeglądów kadr w kalendarzu i publikacja zdarzeń dla CAR-12/13; obsługa statusów kontroli sprzętu (narty, kombinezon, masa/BMI, DSQ, sankcje z osobnych tabel sezonowych bez przypisywania fikcyjnych naruszeń prawdziwym osobom).
   - **DoD:** Pełny sezon 2026/27 przechodzi headless od początku do końca z przeniesieniem historii.
-- [ ] **CAR-03 — Tryb trenera reprezentacji** `P1` · *Zależy od: CAR-02, FMT-03*
+- [ ] **CAR-03 — Tryb trenera reprezentacji** `P1` · *Zależy od: CAR-02, FMT-03, CAR-13, CAR-16*
   - **Zakres:** Nominacje kadry w granicach limitów, przypisywanie do cykli i grup, składy duetów/drużyn, zarządzanie treningiem, preferencje startowe oraz decyzja o obniżeniu belki podczas zawodów.
   - **DoD:** Gracz może poprowadzić reprezentację przez pełny weekend drużynowy i indywidualny.
-- [ ] **CAR-04 — Tryb skoczka oraz tryb obserwatora** `P1` · *Zależy od: CAR-02*
+  - **Zakres 1.2:** Składy ręczne, asystent i zatwierdzanie dla wszystkich kadr, odpoczynek, drużyny, miksty i duety.
+  - **Odbiór i test 1.2:** Gracz może poprawić nieprawidłową propozycję przed terminem. Sprawdź odmowę rezerwacji osoby już zgłoszonej oraz uzasadnienie w panelu.
+- [ ] **CAR-04 — Tryb skoczka oraz tryb obserwatora** `P1` · *Zależy od: CAR-02, CAR-14, CAR-15, CAR-16*
   - **Zakres:** *Kariera skoczka:* sterowanie własnymi skokami, symulacja reszty stawki, wyważony rozwój bez „magicznego” skoku parametrów, awans z FC/COC do PŚ. *Obserwator/organizator:* symulacja konkursu, ręczne zmiany belki jako jury, kamery, przerwy i statystyki.
   - **DoD:** Oba tryby grywalne przez cały sezon bez blokad UI.
+  - **Zakres 1.2:** Pokaż rolę, dopuszczenie, konkurentów, oczekiwania, przyczynę decyzji i kolejny przegląd.
+  - **Odbiór i test 1.2:** Kariera skoczka wymaga przyjętej nominacji, odstępstwo Sandbox jest oznaczone. Test: prawo bez miejsca, rezerwa, czasowa degradacja i powrót.
 - [ ] **CAR-05 — Zapis transakcyjny, autosave i odporność na mody** `P1` · *Zależy od: CAR-01*
   - **Zakres:** Transakcje atomowe, autosave przed/po konkursie i po każdej rundzie, backup poprzedniego zapisu, zapisywanie wersji reguł, profili, seeda i stanu RNG/kolejki.
   - **DoD:** Zapis w połowie konkursu i ponowne wczytanie daje identyczny przebieg w tym buildzie; awaria w trakcie zapisu nie psuje poprzedniego save’a; edycja modów nie mutuje trwającej kariery.
-- [ ] **CAR-06 — UI kariery i podsumowanie sezonu** `P1` · *Zależy od: CAR-03, CAR-04, RANK-06*
+- [ ] **CAR-06 — UI kariery i podsumowanie sezonu** `P1` · *Zależy od: CAR-03, CAR-04, RANK-06, CAR-17*
   - **Zakres:** Dashboard kariery, kalendarz, zakładki klasyfikacji i statystyk, karta skoczka, ekran podsumowania sezonu i przejście do nowego sezonu z zachowaniem historii.
   - **DoD:** Ręczne rozegranie krótkiego sezonu od otwarcia po podsumowanie końcowe.
+  - **Zakres 1.2:** Panel reprezentacji łączy rekomendacje, role wszystkich kadr, kalendarz, wolne miejsca, ustawienia i wiadomości.
+  - **Odbiór i test 1.2:** Powody odmowy są zgodne z odpowiedzią walidatora. Test UI: ręczne zatwierdzenie, brak miejsca, wyciszenie powiadomień i zmiana save.
 
 - [ ] **CAR-07 — LocalRecordRepository i historia SQLite** `P1` · *Zależy od: CAR-01, RANK-07* · *Złożoność: M*
   - **Cel:** Zachować rekordy po restarcie.
@@ -400,6 +447,51 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Dołącz do kanału migawkę ID, kategorii, wartości i statusu LR/PB/WR/kariery. Odtwarzacz nie odpytuje bieżącego rankingu.
   - **DoD / akceptacja:** Nowszy rekord lub gra offline nie przesuwają linii w starym replayu.
   - **Testy:** Odtwórz po pobiciu LR, zmianie WR i odłączeniu sieci.
+
+- [ ] **CAR-11 — Dane kadry i migracja zapisów** `P1` · *Zależy od: CAR-01, RANK-09, RANK-04* · *Złożoność: M*
+  - **Cel:** Zachować role, oceny i decyzje dla wielu cykli w każdym save.
+  - **Zakres:** Rozszerz migracje CAR-01 o uprawnienia, rekomendacje, rezerwacje, historię decyzji i wersje polityki. Powiąż wyniki i quota po istniejących ID.
+  - **DoD / akceptacja:** Starszy save zachowuje skład, historię i punkty. Brakującym faktom nadaje stan nieznany. Migracja jest atomowa.
+  - **Testy:** Upgrade starej bazy, przerwanie migracji, ponowienie i kontrola stanu rankingów i rekordów.
+  - [ ] **CAR-11.1 — Schemat i historia zmian.** Na czystej bazie zapisz dwa równoczesne uprawnienia oraz sekwencję powołanie–powrót. Odczyt według daty wskazuje właściwy skład.
+  - [ ] **CAR-11.2 — Migracja starego zapisu.** Po CAR-11.1 porównaj liczność wyników, punkty i rekordy przed migracją i po niej. Wstrzymaj migrację w połowie i potwierdź odtworzenie stanu.
+- [ ] **CAR-12 — Walidacja i blokada zgłoszenia** `P1` · *Zależy od: CAR-11, RANK-10, CAR-02, FMT-02, FMT-03* · *Złożoność: M*
+  - **Cel:** Zapewnić legalny skład dla AI i gracza we wszystkich trybach regulaminowych.
+  - **Zakres:** CompetitionEntryValidator sprawdza osobę, quota i rodzaj miejsca, uraz, sankcję, emeryturę, deadline, kolizję, grupę i skład mikstu/duetu. Zamroź listę po starcie.
+  - **DoD / akceptacja:** Odmowa ma kod i powód. Utrata prawa, choroba i mniejsza quota wymuszają ponowną walidację przyszłych wpisów.
+  - **Testy:** Brak prawa mimo miejsca, limit gospodarza, miejsce juniorskie, DNS między seriami i brak legalnego rezerwowego.
+  - [ ] **CAR-12.1 — Dyspozycyjność i zastępstwa.** Wprowadź uraz, sankcję i zakończenie kariery przed i po zamknięciu listy. Odbierz tylko prawnie dozwolone zastępstwa oraz właściwy powód odmowy.
+  - [ ] **CAR-12.2 — Zmiana przydziału i terminu.** Zmniejsz przyszły limit o jedno miejsce i odwołaj drugi event. Porównaj wakaty, rezerwacje i zamrożone listy z ręcznym wzorcem.
+  - [ ] **CAR-12.3 — Skład dla formatu.** Dla drużyny, mikstu i Super Team sprawdź rozmiar, płeć, uprawnienia każdej grupy i brak powtórzonej osoby. Test obejmuje legalny wyjątek drużynowy.
+- [ ] **CAR-13 — NationalTeamManager i rezerwy** `P1` · *Zależy od: CAR-12, AI-05, CAR-05* · *Złożoność: M*
+  - **Cel:** Złożyć przyszłe składy dla każdej aktywnej federacji.
+  - **Zakres:** Najpierw filtruj dostępnych, potem porównuj kandydatów tej samej reprezentacji. Zapisuj propozycję, rezerwowych, ręczną akceptację i zatwierdzenie w transakcji. Planuj odpoczynek i imprezy docelowe.
+  - **DoD / akceptacja:** Zmiana grupy lub odrzucenie przez gracza nie narusza limitu. Ponowienie nie dubluje wpisu.
+  - **Testy:** Dwie nominacje jednocześnie, kontuzja przed i po terminie, rezerwa w Super Team i awaria przed commit.
+  - [ ] **CAR-13.1 — Lista podstawowa i rezerwa.** Na weekend z sześcioma kandydatami i czterema miejscami porównaj imienną propozycję i kolejność rezerw z przygotowaną konfiguracją.
+  - [ ] **CAR-13.2 — Decyzja trenera AI.** Po CAR-13.1 zasymuluj równoległe zawody wszystkich federacji. Dla każdego kraju porównaj zatwierdzoną nominację albo uzasadniony wakat z oczekiwaniem.
+- [ ] **CAR-14 — Powołanie w górę i debiut** `P1` · *Zależy od: CAR-13* · *Złożoność: M*
+  - **Cel:** Zaoferować start dobrze dysponowanemu kandydatowi na wolne miejsce.
+  - **Zakres:** Porównaj rezerwę z obecnym składem po spełnieniu warunków cyklu. Włącz ochronę debiutanta, powody odmowy i ścieżkę juniorską dla skonfigurowanych imprez.
+  - **DoD / akceptacja:** Ta sama dobra forma daje nominację przy legalnym wolnym miejscu albo uzasadnione oczekiwanie przy pełnym składzie.
+  - **Testy:** FC→COC, COC→WC, ICOC→WC oraz junior bez prawa startu.
+- [ ] **CAR-15 — Przesunięcie w dół, odpoczynek i powrót** `P1` · *Zależy od: CAR-13, CAR-14* · *Złożoność: M*
+  - **Cel:** Umożliwić odbudowę formy bez utraty dorobku.
+  - **Zakres:** Obsłuż wielotygodniowy spadek, rezerwowego w lepszej formie, zmniejszenie quota, zmęczenie i powrót po kontuzji. Wyznacz kolejny przegląd i drogę powrotu.
+  - **DoD / akceptacja:** Spadek WC→COC, COC→FC lub WC→ICOC zmienia preferencję i przyszłe zgłoszenia. Lepsza dyspozycja umożliwia powrót.
+  - **Testy:** Sekwencja słaba–dobra, odpoczynek zamiast degradacji i zgodność historii przed/po zmianie.
+- [ ] **CAR-16 — Ustawienia powołań per zapis** `P1` · *Zależy od: CAR-13, CAR-11* · *Złożoność: S*
+  - **Cel:** Sterować automatyzacją również w trakcie kariery.
+  - **Zakres:** Oddziel globalne ruchy między cyklami, powołania skoczka gracza i zawodników AI, delegowanie składu reprezentacji gracza asystentowi, rytm weekend/period/sezon, intensywność, młodzież, próbę, zgodę ręczną i powiadomienia. CareerController obsługuje rewizję przy następnej otwartej decyzji.
+  - **DoD / akceptacja:** OFF zachowuje preferencje i umożliwia ręczne nominacje. Walidacja działa przy OFF. ON nie resetuje stanu.
+  - **Testy:** Macierz przełączników, zmiana między seriami, restart dwóch zapisów i ponowne włączenie.
+  - [ ] **CAR-16.1 — Konfiguracja kariery.** Dwa zapisy z różnymi częstotliwościami i zgodą ręczną zachowują własne ustawienia po restarcie.
+  - [ ] **CAR-16.2 — Wyłączenie i wznowienie.** Po CAR-16.1 przejdź przez K12–K14 dla trenera i skoczka. Odmowa nielegalnego zgłoszenia jest identyczna przy obu stanach przełącznika.
+- [ ] **CAR-17 — CareerNewsService i dziennik decyzji** `P1` · *Zależy od: CAR-13, CAR-16* · *Złożoność: S*
+  - **Cel:** Wyjaśnić kto, kiedy i dlaczego zmienił skład.
+  - **Zakres:** Emituj komunikaty o prawie startu, zmianie limitu, nominacji, debiucie, zmianie cyklu, powrocie i ogłoszeniu weekendu. Deduplikuj po decyzji i odbiorcy.
+  - **DoD / akceptacja:** Komunikat kadrowy zawiera datę, osobę, kraj, cykle i przyczynę. Historia pozostaje po wyciszeniu powiadomień.
+  - **Testy:** Wczytanie save po commit, podwójne zdarzenie oraz zmiana samej quota bez powołania.
 
 ---
 
@@ -457,7 +549,7 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 
 ## E12: Audyt zgodności FIS 2026/27 (P1)
 
-- [ ] **FIS-01 — Macierz wymagań (Traceability Matrix)** `P1` · *Zależy od: RULE-01, FMT-05, RANK-06*
+- [ ] **FIS-01 — Macierz wymagań (Traceability Matrix)** `P1` · *Zależy od: RULE-01, FMT-05, RANK-06, RULE-09*
   - **Zakres:** Przypisanie identyfikatorów (np. `ICR-422.1`, `ICR-430`, `ICR-454`) do konkretnych modułów kodu, plików `Ruleset` i testów; zapis dat publikacji dokumentów FIS [1–7].
   - **DoD:** 100% reguł trybu oficjalnego ma przypisany test i źródło.
 - [ ] **FIS-02 — Rozstrzygnięcie niejednoznaczności redakcyjnych** `P1` · *Zależy od: FIS-01*
@@ -483,7 +575,7 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **QA-04 — Testy użytkowników końcowych** `P1` · *Zależy od: QA-03, CAR-06*
   - **Zakres:** Sesje testowe w 3 profilach: gracz początkujący, fan skoków narciarskich, gracz na kontrolerze; zbieranie zgłoszeń z seedem, eventem i numerem builda.
   - **DoD:** Zamknięte wszystkie otwarte błędy P0 i blokery użyteczności.
-- [ ] **REL-01 — Paczki wydawnicze Windows i Linux** `P1` · *Zależy od: QA-02, QA-04, QA-05, QA-06*
+- [ ] **REL-01 — Paczki wydawnicze Windows i Linux** `P1` · *Zależy od: QA-02, QA-04, QA-05, QA-06, QA-07*
   - **Zakres:** Build Release, instalatory/archiwa dla Windows i Linux, pliki licencji i źródeł, instrukcja sterowania, opcja resetu ustawień i mechanizm raportowania błędów.
   - **DoD:** Poprawna instalacja i uruchomienie na czystym systemie (Windows i Linux).
 - [ ] **REL-02 — Materiały sklepowe i publikacja** `P1` · *Zależy od: REL-01*
@@ -500,6 +592,17 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Zestaw deterministycznych scen, zapisów i replayów, dostawca testowy oraz ślady CPU/GPU. Windows i Linux.
   - **DoD / akceptacja:** Raport porównuje wyniki, bufor klatki, zasoby i czasy na konfiguracji referencyjnej i słabszej.
   - **Testy:** Kalibracja poza zakresem, brak sieci, wykluczenia, pogoda, gęsta widownia i przełączenie presetów.
+
+- [ ] **QA-07 — Odbiór i balans rotacji wielosezonowej** `P1` · *Zależy od: CAR-03, CAR-04, CAR-06, CAR-15, CAR-16, CAR-17, QA-02* · *Złożoność: M*
+  - **Cel:** Sprawdzić legalność, tempo zmian oraz koszt obsługi wszystkich federacji.
+  - **Zakres:** Uruchom przypadki K01–K17 z roadmapy, porównaj zapisy, tryb zwykły i szybki, zbadaj rotację na ustalonych seedach. Raport zawiera wersję polityki, sprzęt i najdroższy przegląd.
+  - **DoD / akceptacja:** Zero nielegalnych lub podwójnych startów. Progi balansu i regresji wydajności zamrożone przed pomiarem spełnione na obu platformach.
+  - **Testy:** Windows/Linux, kilka sezonów, migracja, OFF→ON, powtórzenie z tym samym seedem, budżet czasu i pamięci.
+  - [ ] **QA-07.1 — Jednostkowe dane odniesienia.** Porównaj arytmetykę oceny, uprawnienia i przydział z obliczeniem 0,715, artykułami i listą P3 z roadmapy.
+  - [ ] **QA-07.2 — Integracja i integralność zapisów.** Przeprowadź K01–K15 przez normalne wejścia kariery. Porównaj niezależnie przygotowane listy, decyzje, historię i komunikaty.
+  - [ ] **QA-07.3 — Symulacja wielosezonowa.** Przeprowadź K16 dla wszystkich federacji i sprawdź brak nielegalnych zgłoszeń dla każdego z 20 ziaren.
+  - [ ] **QA-07.4 — Balans częstotliwości zmian.** Po QA-07.3 porównaj miary rotacji i retencji z przedziałami uzgodnionymi przed próbą oraz opisz różnice pięciu profili.
+  - [ ] **QA-07.5 — Koszt szybkiej symulacji.** W K17 porównaj czas, pamięć i identyczność decyzji na Windows/Linux z zapisanymi budżetami dla konfiguracji odniesienia.
 
 ---
 
