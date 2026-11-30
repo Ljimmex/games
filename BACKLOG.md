@@ -61,11 +61,12 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **DoD:** Swobodny lot kamerą po scenie z sześcianem; 10 minut stabilnej pracy w Debug z validation layers.
   - **Weryfikacja (30.11.2026):** Linux Debug, RADV Renoir. Automatyczne wejście W/S przez 600 s, 36 022 klatki, aktywna warstwa Khronos bez błędów walidacji. Testy jednostkowe sprawdzają ruch po przekątnej i obrót myszą.
 
-- [ ] **VK-06 — Bufor oznaczeń 3D** `P0` · *Zależy od: VK-05* · *Złożoność: M*
+- [x] **VK-06 — Bufor oznaczeń 3D** `P0` · *Zależy od: VK-05* · *Złożoność: M*
   - **Cel:** Aktualizować kilka pasów w klatce bez ponownego uploadu skoczni.
   - **Zakres:** Wydziel mały bufor VMA na slot klatki. Zachowaj depth test, ograniczony bias i zasłanianie przez obiekty.
   - **DoD / akceptacja:** Zmiana jednego pasa pozostawia bufory terenu i liczbę jego uploadów bez zmian.
   - **Testy:** Capture Vulkan z dwiema klatkami w locie, resize i teardown.
+  - **Weryfikacja (30.11.2026):** Windows Debug, Radeon RX 6950 XT. W 120 klatkach z edycją jednego pasa teren wysłano raz. Po wypełnieniu obu slotów aktualizowano po jednym pasie na klatkę. W RenderDoc klatki 30 i 65 użyły różnych buforów pasów oraz tych samych buforów wierzchołków i indeksów terenu. 100 cykli resize/minimize bez błędów walidacji, 0 alokacji VMA po zamknięciu.
 - [ ] **VK-07 — Instancje i wspólne materiały** `P1` · *Zależy od: VK-05* · *Złożoność: M*
   - **Cel:** Rysować wiele kopii jednego drzewa lub sektora widowni.
   - **Zakres:** Pula transformacji i wariantów materiału, wspólna siatka, batching i atlas. Zasoby instancji zwalniane po fence.

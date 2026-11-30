@@ -17,20 +17,22 @@ std::string vk_error(const char* what, VkResult result) {
 
 Renderer::Renderer(VkInstance instance, VkDevice device, VkPhysicalDevice gpu,
                    VkQueue graphics_queue, VkQueue present_queue,
-                   uint32_t graphics_family, Swapchain& swapchain, const sim::hill::MeshData& mesh)
+                   uint32_t graphics_family, Swapchain& swapchain, SceneData scene)
     : m_instance(instance),
       m_device(device),
       m_gpu(gpu),
       m_graphics_queue(graphics_queue),
       m_present_queue(present_queue),
       m_graphics_family(graphics_family),
-      m_swapchain(&swapchain) {
+      m_swapchain(&swapchain),
+      m_scene(std::move(scene)),
+      m_strip_revisions(m_scene.markings.size(), 1) {
     m_set_name = reinterpret_cast<PFN_vkSetDebugUtilsObjectNameEXT>(
         vkGetInstanceProcAddr(m_instance, "vkSetDebugUtilsObjectNameEXT"));
 
     try {
         create_frames();
-        create_mesh_resources(mesh);
+        create_mesh_resources();
         create_shader_modules();
         create_pipeline_layout();
     } catch (...) {
@@ -205,6 +207,19 @@ void Renderer::retire(std::function<void()> deleter) {
     m_retire.retire(m_ring.slot(), std::move(deleter));
 }
 
+void Renderer::update_marking(std::size_t index, sim::hill::MeshData mesh) {
+    if (index >= m_scene.markings.size()) throw std::out_of_range("Marking index is out of range");
+    for (auto vertex : mesh.indices) {
+        if (vertex >= mesh.vertices.size()) throw std::out_of_range("Marking references a missing vertex");
+    }
+    const auto& old = m_scene.markings[index];
+    const auto revision = ++m_marking_revision;
+    if (old.vertices.size() != mesh.vertices.size() || old.indices.size() != mesh.indices.size())
+        m_marking_layout_revision = revision;
+    m_scene.markings[index] = std::move(mesh);
+    m_strip_revisions[index] = revision;
+}
+
 bool Renderer::recreate_swapchain(VkExtent2D window_extent) {
     wait_idle();
 
@@ -238,7 +253,7 @@ void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
 
     VkImageMemoryBarrier2 barrier{};
     barrier.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-    barrier.srcStageMask        = VK_PIPELINE_STAGE_2_NONE;
+    barrier.srcStageMask        = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
     barrier.srcAccessMask       = VK_ACCESS_2_NONE;
     barrier.dstStageMask        = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
     barrier.dstAccessMask       = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
@@ -305,15 +320,28 @@ void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
     };
     const VkRect2D scissor{{0, 0}, extent};
 
+    const Frame& frame = m_frames[m_ring.slot()];
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
-    const VkDeviceSize offset = 0;
-    vkCmdBindVertexBuffers(cmd, 0, 1, &m_mesh.vertices.handle, &offset);
-    vkCmdBindIndexBuffer(cmd, m_mesh.indices.handle, 0, VK_INDEX_TYPE_UINT32);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline_layout,
-                            0, 1, &m_frames[m_ring.slot()].descriptor, 0, nullptr);
-    vkCmdDrawIndexed(cmd, m_mesh.index_count, 1, 0, 0, 0);
+                            0, 1, &frame.descriptor, 0, nullptr);
+    const VkDeviceSize offset = 0;
+    if (m_mesh.index_count > 0) {
+        vkCmdBindVertexBuffers(cmd, 0, 1, &m_mesh.vertices.handle, &offset);
+        vkCmdBindIndexBuffer(cmd, m_mesh.indices.handle, 0, VK_INDEX_TYPE_UINT32);
+        vkCmdDrawIndexed(cmd, m_mesh.index_count, 1, 0, 0, 0);
+    }
+
+    if (frame.markings.handle != VK_NULL_HANDLE) {
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_marking_pipeline);
+        vkCmdSetDepthBias(cmd, -1.0f, 0.0f, 0.0f); // One depth unit, independent of slope.
+        vkCmdBindVertexBuffers(cmd, 0, 1, &frame.markings.handle, &offset);
+        vkCmdBindIndexBuffer(cmd, frame.markings.handle, frame.marking_index_offset,
+                             VK_INDEX_TYPE_UINT32);
+        for (const auto& draw : frame.marking_draws)
+            vkCmdDrawIndexed(cmd, draw.index_count, 1, draw.first_index, draw.vertex_offset, 0);
+    }
 
     vkCmdEndRendering(cmd);
 
@@ -351,9 +379,12 @@ bool Renderer::draw_frame(VkExtent2D window_extent, const ClearColor& color) {
 
     // Wait until this slot's previous submission finished, then release the
     // resources retired while it was in flight.
-    vkWaitForFences(m_device, 1, &frame.in_flight, VK_TRUE, UINT64_MAX);
+    const auto waited = vkWaitForFences(m_device, 1, &frame.in_flight, VK_TRUE, UINT64_MAX);
+    if (waited != VK_SUCCESS) throw std::runtime_error(vk_error("vkWaitForFences", waited));
     m_retire.flush(slot);
-
+    update_markings(frame);
+    m_last_draw_calls = (m_mesh.index_count > 0 ? 1u : 0u) +
+                        static_cast<uint32_t>(frame.marking_draws.size());
     uint32_t image_index = 0;
     const VkResult acquire = vkAcquireNextImageKHR(
         m_device, m_swapchain->handle(), UINT64_MAX,

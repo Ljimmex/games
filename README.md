@@ -101,3 +101,14 @@ Aplikacja startuje z kamery bocznej. **C** przełącza ją na kamerę swobodną 
 Domyślne ziarno otoczenia to `2027`. Aby zmienić rozmieszczenie i wysokość drzew, ustaw zmienną środowiskową `SKI_SCENE_SEED` na liczbę całkowitą z zakresu 0–4294967295.
 
 ![Widok skoczni K60 z kamery bocznej, ziarno 2027](docs/images/hill-05.png)
+
+### VK-06 — test aktualizacji pasów
+
+Z katalogu projektu uruchom poniższe polecenia w PowerShellu. Test zmienia kolor jednego pasa w każdej klatce i sprawdza liczbę aktualizacji po wypełnieniu obu slotów. Dla K60 oczekiwany wynik to `terrain_uploads=1` i `marking_uploads=158` (40 pasów przy inicjalizacji obu slotów i 118 pojedynczych aktualizacji).
+
+```powershell
+$env:SKI_VK03_FRAMES = '120'
+$env:SKI_VK06_STRESS = '1'
+.\build\windows-debug\app\skoki_app.exe
+Remove-Item Env:SKI_VK06_STRESS, Env:SKI_VK03_FRAMES
+```

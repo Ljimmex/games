@@ -97,7 +97,12 @@ int run_resize_stress(ski::platform::AppLoop& loop,
 /// dynamicRendering + synchronization2 with 2 frames in flight.
 int run_frame_smoke(ski::platform::AppLoop& loop,
                     ski::render::Renderer& renderer,
+                    ski::render::SceneData& scene,
                     int frame_target) {
+    const bool update_marking = SDL_getenv("SKI_VK06_STRESS") != nullptr &&
+                                !scene.markings.empty();
+    const auto terrain_uploads = renderer.terrain_upload_count();
+    auto marking = update_marking ? scene.markings.front() : ski::sim::hill::MeshData{};
     for (int i = 0; i < frame_target; ++i) {
         if (loop.pump_events()) break;
 
@@ -106,7 +111,18 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
             SDL_Delay(16);
             continue;
         }
-        renderer.draw_frame(window_extent(win));
+        if (update_marking) {
+            const float shade = (i & 1) ? 0.65f : 1.0f;
+            for (auto& vertex : marking.vertices) vertex.color = glm::vec3(shade, 0.08f, 0.08f);
+            renderer.update_marking(0, marking);
+        }
+        const auto previous_uploads = renderer.marking_upload_count();
+        if (!renderer.draw_frame(window_extent(win))) continue;
+        if (update_marking && renderer.frames_rendered() > renderer.k_frames_in_flight &&
+            renderer.marking_upload_count() != previous_uploads + 1)
+            throw std::runtime_error("Expected a single strip upload after both slots were initialized");
+        if (renderer.last_draw_calls() != ski::render::scene_draw_call_count(scene))
+            throw std::runtime_error("Unexpected draw count for the active batches");
     }
 
     renderer.wait_idle();
@@ -114,9 +130,12 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
     const std::uint64_t errors = ski::render::validation_error_count();
     std::cout << "[VK03] frames rendered=" << renderer.frames_rendered()
               << "  skipped=" << renderer.frames_skipped()
-              << "  validation_errors=" << errors << '\n';
+              << "  validation_errors=" << errors << '\n'
+              << "[VK06] terrain_uploads=" << renderer.terrain_upload_count()
+              << " marking_uploads=" << renderer.marking_upload_count() << '\n';
 
-    if (errors == 0 && renderer.frames_rendered() >= static_cast<uint64_t>(frame_target)) {
+    if (errors == 0 && renderer.frames_rendered() >= static_cast<uint64_t>(frame_target) &&
+        terrain_uploads == 1 && renderer.terrain_upload_count() == terrain_uploads) {
         std::cout << "[VK03] FRAMES OK: " << frame_target
                   << " frames cleared, 0 validation errors\n";
         return 0;
@@ -149,10 +168,10 @@ int main(int argc, char** argv) {
             if (result.ec != std::errc{} || result.ptr != end)
                 throw std::invalid_argument("SKI_SCENE_SEED must be an unsigned 32-bit integer");
         }
-        const auto mesh = ski::scene::build_hill_scene(definition, profile, seed);
-        auto low = mesh.vertices.front().position;
+        auto scene = ski::scene::build_hill_scene(definition, profile, seed);
+        auto low = scene.terrain.vertices.front().position;
         auto high = low;
-        for (const auto& vertex : mesh.vertices) {
+        for (const auto& vertex : scene.terrain.vertices) {
             low = glm::min(low, vertex.position);
             high = glm::max(high, vertex.position);
         }
@@ -162,7 +181,10 @@ int main(int argc, char** argv) {
         const auto side_view = glm::lookAtRH(centre + glm::vec3(0, .36, .53) * glm::length(high-low),
                                              centre, glm::vec3(0,1,0));
         bool side_camera = true;
-        std::cout << "[HILL] " << definition.id << " | " << mesh.indices.size() / 3 << " triangles\n";
+        std::size_t triangles = scene.terrain.indices.size() / 3;
+        for (const auto& marking : scene.markings) triangles += marking.indices.size() / 3;
+        std::cout << "[HILL] " << definition.id << " | " << triangles << " triangles | "
+                  << ski::render::scene_draw_call_count(scene) << " draw calls\n";
 
         ski::platform::WindowConfig cfg;
         cfg.title  = "Skoki narciarskie 2026/2027  |  " + definition.id;
@@ -192,7 +214,6 @@ int main(int argc, char** argv) {
             {static_cast<uint32_t>(initial.w), static_cast<uint32_t>(initial.h)},
             families);
 
-        // VK-03: 2 frames in flight, fences/semaphores, clear color.
         ski::render::Renderer renderer(
             static_cast<VkInstance>(vk.instance()),
             static_cast<VkDevice>(vk.device()),
@@ -200,7 +221,7 @@ int main(int argc, char** argv) {
             static_cast<VkQueue>(vk.graphics_queue()),
             static_cast<VkQueue>(vk.present_queue()),
             vk.queue_families().graphics,
-            swapchain, mesh);
+            swapchain, scene);
         renderer.set_view(side_view);
 
         if (SDL_getenv("SKI_VK02_STRESS") != nullptr) {
@@ -208,7 +229,7 @@ int main(int argc, char** argv) {
         }
 
         if (const char* frames = SDL_getenv("SKI_VK03_FRAMES")) {
-            return run_frame_smoke(loop, renderer, std::max(1, std::atoi(frames)));
+            return run_frame_smoke(loop, renderer, scene, std::max(1, std::atoi(frames)));
         }
 
         std::cout << "[APP] Vulkan ready — resize the window freely, Esc to quit\n";
