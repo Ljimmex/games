@@ -228,6 +228,8 @@ int main(int argc, char** argv) {
 
         ski::platform::WindowConfig cfg;
         cfg.title  = "Skoki narciarskie 2026/2027  |  " + definition.id;
+        if (definition.reference && definition.reference->approximateGeometry)
+            cfg.title += " | Approximate profile";
         cfg.width  = 1280;
         cfg.height = 720;
 

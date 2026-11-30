@@ -101,10 +101,11 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Pasy K/HS, znaczniki odległości, belki startowe, tory najazdowe, fall line oraz deterministyczne (ziarno RNG) prefaby otoczenia (bandy, schody, siatki, drzewa, wieże, trybuny). Dodanie kamery bocznej obok free camera.
   - **DoD:** Skocznia jest czytelna z kamery bocznej i wygląda identycznie przy tym samym ziarnie RNG.
   - **Weryfikacja:** Linux Debug, K60 i K30 po 120 klatek bez błędów walidacji Vulkan. Dwa zrzuty K60 z ziarnem 2027 są identyczne piksel po pikselu. CTest headless 1/1, z silnikiem 2/2.
-- [ ] **HILL-06 — Pierwsza realna skocznia referencyjna (Zakopane)** `P0` · *Zależy od: HILL-04, HILL-05*
+- [x] **HILL-06 — Pierwsza realna skocznia referencyjna (Zakopane)** `P0` · *Zależy od: HILL-04, HILL-05*
   - **Zakres:** Wprowadzenie profilu Wielkiej Krokwi (K125 / HS140) na bazie dokumentacji homologacyjnej lub jawne oznaczenie profilu jako przybliżony przy braku pełnych danych.
   - **DoD:** Raport różnic i źródeł; poprawne K/HS, belki i kąty względem danych źródłowych.
   - **Rozszerzenie 1.1:** Pozyskaj także położenie sportowej fall line, zakres pomiaru i metadane pochodzenia. Przybliżenie oznacz w profilu.
+  - **Wynik:** [Profil zimowy i raport źródeł](docs/hills/zakopane.md). Do potwierdzenia pozostają współrzędna linii upadku wyznaczonej przez jury i granice pomiaru organizatora. Oba pola mają wartość `null`.
 
 - [ ] **HILL-07 — Odwrotna mapa odległości** `P0` · *Zależy od: HILL-04* · *Złożoność: S*
   - **Cel:** Wystawić jedną konwersję metrów sportowych na przekrój zeskoku.

@@ -1,0 +1,83 @@
+{
+  "id": "zakopane-wielka-krokiew",
+  "homologationId": "105/POL",
+  "revision": "winter-2022.1",
+  "license": "Original numeric reconstruction. Source documents remain with FIS and PZN.",
+  "source": "FIS winter certificate 105/POL (2022-12-09), https://www.fis-ski.com/DB/v2/download/homologation/34895/certificate. World Cup results (2026-01-11), https://medias3.fis-ski.com/pdf/2026/JP/3114/2026JP3114RL.pdf. See docs/hills/zakopane.md for the derivation and secondary sources",
+  "reference": {
+    "approximateGeometry": true,
+    "fallLineX": null,
+    "measurementRangeMeters": null
+  },
+  "k": 125,
+  "hs": 140,
+  "basePoints": 60,
+  "pointsPerMeter": 1.8,
+  "gateFactor": 7.56,
+  "headFactor": 10.8,
+  "tailFactor": 16.2,
+  "inrun": [
+    { "x": -84.736923, "y": 46.607227, "width": 2.65, "slope": -0.700208 },
+    { "x": -40.829646, "y": 15.863021, "width": 2.65, "slope": -0.700208 },
+    { "x": -32.840633, "y": 10.870931, "width": 2.65, "slope": -0.554309 },
+    { "x": -24.373569, "y": 6.741268, "width": 2.65, "slope": -0.424475 },
+    { "x": -15.521221, "y": 3.519277, "width": 2.65, "slope": -0.305731 },
+    { "x": -6.380577, "y": 1.240258, "width": 2.65, "slope": -0.19438 },
+    { "x": 0, "y": 0, "width": 2.65, "slope": -0.19438 }
+  ],
+  "landing": [
+    { "x": 0, "y": -3.13, "width": 8.0, "slope": -0.105104 },
+    { "x": 94.759724, "y": -53.045546, "width": 22.949103, "slope": -0.753554 },
+    { "x": 107.76, "y": -62.37, "width": 25.0, "slope": -0.682154 },
+    { "x": 120.367059, "y": -70.494695, "width": 25.436667, "slope": -0.60801 },
+    { "x": 139.887594, "y": -80.67512, "width": 26.112793, "slope": -0.440766 },
+    { "x": 179.937811, "y": -89.11, "width": 27.5, "slope": 0.0 }
+  ],
+  "outrun": [
+    { "x": 179.937811, "y": -89.11, "width": 27.5, "slope": 0.0 },
+    { "x": 209.937811, "y": -84.52404, "width": 27.5, "slope": 0.305731 },
+    { "x": 282.937811, "y": -62.2057, "width": 27.5, "slope": 0.305731 }
+  ],
+  "gates": [
+    { "number": 1, "sInrunMeters": 20.8 },
+    { "number": 2, "sInrunMeters": 20.169697 },
+    { "number": 3, "sInrunMeters": 19.539394 },
+    { "number": 4, "sInrunMeters": 18.909091 },
+    { "number": 5, "sInrunMeters": 18.278788 },
+    { "number": 6, "sInrunMeters": 17.648485 },
+    { "number": 7, "sInrunMeters": 17.018182 },
+    { "number": 8, "sInrunMeters": 16.387879 },
+    { "number": 9, "sInrunMeters": 15.757576 },
+    { "number": 10, "sInrunMeters": 15.127273 },
+    { "number": 11, "sInrunMeters": 14.49697 },
+    { "number": 12, "sInrunMeters": 13.866667 },
+    { "number": 13, "sInrunMeters": 13.236364 },
+    { "number": 14, "sInrunMeters": 12.606061 },
+    { "number": 15, "sInrunMeters": 11.975758 },
+    { "number": 16, "sInrunMeters": 11.345455 },
+    { "number": 17, "sInrunMeters": 10.715152 },
+    { "number": 18, "sInrunMeters": 10.084848 },
+    { "number": 19, "sInrunMeters": 9.454545 },
+    { "number": 20, "sInrunMeters": 8.824242 },
+    { "number": 21, "sInrunMeters": 8.193939 },
+    { "number": 22, "sInrunMeters": 7.563636 },
+    { "number": 23, "sInrunMeters": 6.933333 },
+    { "number": 24, "sInrunMeters": 6.30303 },
+    { "number": 25, "sInrunMeters": 5.672727 },
+    { "number": 26, "sInrunMeters": 5.042424 },
+    { "number": 27, "sInrunMeters": 4.412121 },
+    { "number": 28, "sInrunMeters": 3.781818 },
+    { "number": 29, "sInrunMeters": 3.151515 },
+    { "number": 30, "sInrunMeters": 2.521212 },
+    { "number": 31, "sInrunMeters": 1.890909 },
+    { "number": 32, "sInrunMeters": 1.260606 },
+    { "number": 33, "sInrunMeters": 0.630303 },
+    { "number": 34, "sInrunMeters": 0.0 }
+  ],
+  "windZones": [],
+  "measuredMarkers": [
+    { "x": 94.759724, "distanceMeters": 109 },
+    { "x": 107.76, "distanceMeters": 125 },
+    { "x": 120.367059, "distanceMeters": 140 }
+  ]
+}

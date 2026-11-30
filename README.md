@@ -96,11 +96,21 @@ Uruchom `skoki_app`, aby zobaczyć fikcyjną skocznię K60 z kamerą ustawioną 
 
 ### HILL-05 — oznaczenia i kamery
 
-Aplikacja startuje z kamery bocznej. **C** przełącza ją na kamerę swobodną i z powrotem. Czerwony pas z tablicą **K** i niebieski z tablicą **HS** odpowiadają odległościom z kalibracji profilu. Krótkie kreski oznaczają kolejne 5 m. Ostatnia czerwona linia na wybiegu to demonstracyjna *fall line*, umieszczona w 65% jego długości poziomej. Belki są ustawione według odległości po łuku najazdu.
+Aplikacja startuje z kamery bocznej. **C** przełącza ją na kamerę swobodną i z powrotem. Czerwony pas z tablicą **K** i niebieski z tablicą **HS** odpowiadają odległościom z kalibracji profilu. Krótkie kreski oznaczają kolejne 5 m. Na fikcyjnej skoczni ostatnia czerwona linia na wybiegu to demonstracyjna *fall line*, umieszczona w 65% jego długości poziomej. Belki są ustawione według odległości po łuku najazdu.
 
 Domyślne ziarno otoczenia to `2027`. Aby zmienić rozmieszczenie i wysokość drzew, ustaw zmienną środowiskową `SKI_SCENE_SEED` na liczbę całkowitą z zakresu 0–4294967295.
 
 ![Widok skoczni K60 z kamery bocznej, ziarno 2027](docs/images/hill-05.png)
+
+### HILL-06 — Wielka Krokiew, Zakopane (K125 / HS140)
+
+Po zbudowaniu wersji Windows Debug uruchom z katalogu projektu:
+
+```powershell
+.\build\windows-debug\app\skoki_app.exe .\build\windows-debug\app\hills\zakopane.json
+```
+
+Profil zimowy wykorzystuje wymiary certyfikatu FIS 105/POL. Tytuł okna wskazuje przybliżoną geometrię. Pochodzenie wymiarów, sposób rozmieszczenia 34 belek i ograniczenia pomiaru opisuje [raport techniczny](docs/hills/zakopane.md).
 
 ### VK-06 — test aktualizacji pasów
 

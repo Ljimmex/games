@@ -4,6 +4,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
 #include <limits>
+#include <numbers>
 
 using namespace ski::sim::hill;
 using Catch::Matchers::WithinAbs;
@@ -84,4 +85,47 @@ TEST_CASE("Invalid geometry and out-of-range queries fail explicitly", "[hill-pr
     definition.gates.clear();
     definition.inrun.back().x = definition.inrun.front().x;
     REQUIRE_THROWS_AS(HillProfile{definition}, std::invalid_argument);
+}
+
+TEST_CASE("Zakopane winter profile reproduces the homologation and competition anchors", "[hill-06]") {
+    const auto def = load_hill(SKI_ZAKOPANE_HILL);
+    const HillProfile hill(def);
+    REQUIRE(def.homologationId == "105/POL");
+    REQUIRE(def.reference.has_value());
+    REQUIRE(def.reference->approximateGeometry);
+    REQUIRE_FALSE(def.reference->fallLineX.has_value());
+    REQUIRE_FALSE(def.reference->measurementRangeMeters.has_value());
+    REQUIRE(def.k == 125);
+    REQUIRE(def.hs == 140);
+    REQUIRE(def.basePoints == 60);
+    REQUIRE(def.pointsPerMeter == 1.8);
+    REQUIRE(def.gateFactor == 7.56);
+    REQUIRE(def.headFactor == 10.8);
+    REQUIRE(def.tailFactor == 16.2);
+
+    REQUIRE_THAT(hill.inrun_length(), WithinAbs(97.8, .001));
+    REQUIRE(def.gates.size() == 34);
+    for (const auto& gate : def.gates) {
+        const double s = gate.sInrunMeters;
+        REQUIRE_THAT(s, WithinAbs((34 - gate.number) * 20.8 / 33, .00001));
+        REQUIRE_THAT(hill.inrun_s_at_x(hill.inrun_x_at_s(s)), WithinAbs(s, .00001));
+    }
+    const double degrees = 180 / std::numbers::pi;
+    REQUIRE_THAT(hill.inrun().angle_radians(hill.inrun().min_x()) * degrees, WithinAbs(-35, .001));
+    REQUIRE_THAT(hill.inrun().angle_radians(0) * degrees, WithinAbs(-11, .001));
+    const auto& table = def.inrun.at(def.inrun.size() - 2);
+    REQUIRE_THAT(std::hypot(table.x, table.y), WithinAbs(6.5, .001));
+    REQUIRE(hill.sample_height(0) == -3.13);
+    REQUIRE_THAT(hill.sample_height(107.76), WithinAbs(-62.37, .001));
+    REQUIRE(hill.outrun().sample(hill.outrun().min_x()).y == -89.11);
+
+    struct Station { double x, distance, angle; };
+    for (const auto& station : {Station{94.759724, 109, -37}, Station{107.76, 125, -34.3},
+                                Station{120.367059, 140, -31.3}}) {
+        const double x = station.x, y = hill.sample_height(x);
+        const auto hit = hill.sweep_contact({x, y + 1, 0}, {x, y - 1, 0});
+        REQUIRE(hit.has_value());
+        REQUIRE_THAT(hill.distance_at_contact(hit->position.x), WithinAbs(station.distance, .001));
+        REQUIRE_THAT(hill.landing().angle_radians(x) * degrees, WithinAbs(station.angle, .001));
+    }
 }

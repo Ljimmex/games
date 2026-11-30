@@ -107,3 +107,20 @@ TEST_CASE("Material batches use contiguous instance ranges across shared meshes"
     scene.instance_batches[0].instances[0].material = 2;
     REQUIRE_THROWS_AS(ski::render::plan_instance_draws(scene), std::out_of_range);
 }
+
+TEST_CASE("Reference hills draw the fall line only when its position is known", "[hill-06]") {
+    using namespace ski::sim::hill;
+    auto def = load_hill(SKI_TEST_HILL);
+    const HillProfile profile(def);
+    const auto demo = ski::scene::build_hill_scene(def, profile, 17);
+    def.reference.emplace();
+    const auto unknown = ski::scene::build_hill_scene(def, profile, 17);
+    REQUIRE(unknown.markings.size() + 1 == demo.markings.size());
+
+    const double x = profile.outrun().min_x() + 1;
+    def.reference->fallLineX = x;
+    const auto known = ski::scene::build_hill_scene(def, profile, 17);
+    REQUIRE(known.markings.size() == demo.markings.size());
+    for (const auto& vertex : known.markings.back().vertices)
+        REQUIRE(std::abs(vertex.position.x - x) <= .301);
+}

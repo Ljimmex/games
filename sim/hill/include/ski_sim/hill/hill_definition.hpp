@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,13 @@ struct Gate { int number{}; double sInrunMeters{}; }; // arc length from the top
 struct WindZone { double startX{}, endX{}, weight{}; };
 struct DistanceMarker { double x{}, distanceMeters{}; };
 
+struct MeasurementRange { double minMeters{}, maxMeters{}; };
+struct HillReference {
+    bool approximateGeometry{};
+    std::optional<double> fallLineX; // Verified local outrun coordinate, when published.
+    std::optional<MeasurementRange> measurementRangeMeters; // Official sport distances.
+};
+
 struct HillDefinition {
     std::string id, homologationId, revision, license, source;
     double k{}, hs{}, basePoints{}, pointsPerMeter{}, gateFactor{}, headFactor{}, tailFactor{};
@@ -20,6 +28,7 @@ struct HillDefinition {
     std::vector<Gate> gates;
     std::vector<WindZone> windZones;
     std::vector<DistanceMarker> measuredMarkers;
+    std::optional<HillReference> reference;
 };
 
 // Throws std::invalid_argument for invalid data. File errors include the path.

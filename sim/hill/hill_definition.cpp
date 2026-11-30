@@ -48,6 +48,16 @@ HillDefinition decode(const Json& json) {
     json.at("revision").get_to(hill.revision);
     json.at("license").get_to(hill.license);
     json.at("source").get_to(hill.source);
+    if (json.contains("reference")) {
+        const auto& data = json.at("reference");
+        auto& reference = hill.reference.emplace();
+        data.at("approximateGeometry").get_to(reference.approximateGeometry);
+        if (!data.at("fallLineX").is_null())
+            reference.fallLineX = number(data, "fallLineX");
+        const auto& range = data.at("measurementRangeMeters");
+        if (!range.is_null())
+            reference.measurementRangeMeters = MeasurementRange{number(range, "minMeters"), number(range, "maxMeters")};
+    }
     hill.k = number(json, "k");
     hill.hs = number(json, "hs");
     hill.basePoints = number(json, "basePoints");
@@ -117,6 +127,14 @@ void validate(const HillDefinition& h) {
     require(close(end.x, start.x) && close(end.y, start.y) && close(end.width, start.width),
             "landing and outrun must meet at the same point and width");
     require(close(end.slope, start.slope), "landing and outrun must share a tangent");
+
+    if (h.reference) {
+        if (const auto x = h.reference->fallLineX)
+            require(*x >= start.x && *x <= h.outrun.back().x, "fallLineX must lie on the outrun");
+        if (const auto range = h.reference->measurementRangeMeters)
+            require(range->minMeters >= 0 && std::isfinite(range->maxMeters) && range->minMeters < range->maxMeters,
+                    "measurementRangeMeters must be a finite increasing range of nonnegative distances");
+    }
 
     std::set<int> gate_numbers;
     for (const auto& gate : h.gates) {

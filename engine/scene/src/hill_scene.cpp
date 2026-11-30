@@ -185,8 +185,10 @@ void markings(render::SceneData& scene, const HillDefinition& def, const HillPro
         if (marker.distanceMeters == def.hs)
             scene.markings.push_back(stripe(p, marker.x, .95, blue, true));
     }
-    scene.markings.push_back(stripe(
-        p, std::lerp(p.outrun().min_x(), p.outrun().max_x(), .65), .6, red, true));
+    const auto fall_line = def.reference ? def.reference->fallLineX :
+        std::optional{std::lerp(p.outrun().min_x(), p.outrun().max_x(), .65)};
+    if (fall_line)
+        scene.markings.push_back(stripe(p, *fall_line, .6, red, true));
 }
 
 } // namespace

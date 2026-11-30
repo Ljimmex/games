@@ -12,7 +12,7 @@ target_link_libraries(skoki_app
 
 ski_apply_project_options(skoki_app)
 
-foreach(hill test_hill training_hill)
+foreach(hill test_hill training_hill zakopane)
     file(GENERATE OUTPUT "$<TARGET_FILE_DIR:skoki_app>/hills/${hill}.json"
         INPUT "${PROJECT_SOURCE_DIR}/data/hills/${hill}.json")
 endforeach()

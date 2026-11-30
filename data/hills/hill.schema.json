@@ -90,6 +90,47 @@
       "items": {
         "$ref": "#/$defs/DistanceMarker"
       }
+    },
+    "reference": {
+      "type": "object",
+      "required": [
+        "approximateGeometry",
+        "fallLineX",
+        "measurementRangeMeters"
+      ],
+      "properties": {
+        "approximateGeometry": {
+          "type": "boolean"
+        },
+        "fallLineX": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Verified local x on the outrun, in metres. Null means unverified."
+        },
+        "measurementRangeMeters": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Official coverage in sport metres. Null means unpublished or unverified.",
+          "required": [
+            "minMeters",
+            "maxMeters"
+          ],
+          "properties": {
+            "minMeters": {
+              "type": "number",
+              "minimum": 0
+            },
+            "maxMeters": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      }
     }
   },
   "required": [

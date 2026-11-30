@@ -30,6 +30,9 @@ TEST_CASE("Hill validator rejects invalid geometry and metadata", "[hill]") {
     SECTION("blank source") { hill.source = " \t"; }
     SECTION("missing license") { hill.license.clear(); }
     SECTION("HS below K") { hill.hs = hill.k - 1; }
+    SECTION("fall line beyond the outrun") { hill.reference.emplace().fallLineX = hill.outrun.back().x + 1; }
+    SECTION("reversed official range") { hill.reference.emplace().measurementRangeMeters = MeasurementRange{140, 109}; }
+    SECTION("negative official range") { hill.reference.emplace().measurementRangeMeters = MeasurementRange{-1, 140}; }
     SECTION("negative gate factor") { hill.gateFactor = -1; }
     SECTION("zero points per metre") { hill.pointsPerMeter = 0; }
     SECTION("infinite compensation") { hill.tailFactor = std::numeric_limits<double>::infinity(); }
