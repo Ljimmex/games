@@ -6,6 +6,11 @@
 
 namespace ski::sim::physics {
 
+namespace {
+constexpr double gravity = 9.81;
+constexpr double air_density = 1.225;
+}
+
 std::string_view state_name(JumpState state) noexcept {
     switch (state) {
     case JumpState::OnGate: return "OnGate";
@@ -27,20 +32,17 @@ bool terminal(JumpState state) noexcept {
 
 JumpSimulation::JumpSimulation(const hill::HillDefinition& definition, JumpConfig config)
     : profile_(definition), config_(config) {
-    if (!(config_.inrunSpeed > 0) || !std::isfinite(config_.inrunSpeed) ||
-        !std::isfinite(config_.takeoffHorizontalSpeed) || !std::isfinite(config_.takeoffVerticalSpeed) ||
-        config_.takeoffHorizontalSpeed <= 0 || config_.takeoffTicks == 0 ||
+    if (!std::isfinite(config_.massKg) || config_.massKg <= 0 ||
+        !std::isfinite(config_.skiFriction) || config_.skiFriction < 0 ||
+        !std::isfinite(config_.dragAreaM2) || config_.dragAreaM2 < 0 ||
         config_.landingTicks == 0 || config_.outrunTicks == 0)
         throw std::invalid_argument("Invalid jump simulation configuration");
     const auto gate = std::ranges::find_if(definition.gates, [this](const auto& candidate) {
         return candidate.number == config_.gateNumber;
     });
     if (gate == definition.gates.end()) throw std::invalid_argument("Selected start gate does not exist");
-    gate_s_ = gate->sInrunMeters;
-    const double remaining = profile_.inrun_length() - gate_s_;
-    inrun_ticks_ = std::max(1u, static_cast<std::uint32_t>(
-        std::ceil(remaining / config_.inrunSpeed / fixed_dt)));
-    const auto gate_position = profile_.inrun().sample(profile_.inrun_x_at_s(gate_s_));
+    inrun_s_ = gate->sInrunMeters;
+    const auto gate_position = profile_.inrun().sample(profile_.inrun_x_at_s(inrun_s_));
     position_ = {gate_position.x, gate_position.y, 0.0};
     events_.push_back({0, JumpEventType::Enter, JumpState::OnGate, JumpState::OnGate});
     publish_snapshot();
@@ -58,32 +60,48 @@ void JumpSimulation::transition(JumpState next) {
     events_.push_back({tick_, JumpEventType::Enter, previous, next});
     state_ = next;
     state_ticks_ = 0;
-    if (next == JumpState::Takeoff) {
-        position_ = {0.0, 0.0, 0.0};
-        velocity_ = {config_.takeoffHorizontalSpeed, config_.takeoffVerticalSpeed, 0.0};
-    }
     if (next == JumpState::Landing || next == JumpState::Fall || next == JumpState::Cancelled)
         velocity_ = {0.0, 0.0, 0.0};
 }
 
 void JumpSimulation::advance_inrun() {
-    ++state_ticks_;
-    const double progress = std::min(1.0, static_cast<double>(state_ticks_) / inrun_ticks_);
-    const double s = std::lerp(gate_s_, profile_.inrun_length(), progress);
-    const double x = profile_.inrun_x_at_s(s);
-    const auto point = profile_.inrun().sample(x);
+    const auto& track = profile_.inrun();
+    const double slope = track.sample(position_.x).slope;
+    const double cos_angle = 1.0 / std::hypot(1.0, slope);
+    const double drag = 0.5 * air_density * config_.dragAreaM2 * inrun_speed_ * inrun_speed_;
+    const double acceleration = gravity * cos_angle * (-slope - config_.skiFriction) - drag / config_.massKg;
+    const double next_speed = std::max(0.0, inrun_speed_ + acceleration * fixed_dt);
+    const double remaining = profile_.inrun_length() - inrun_s_;
+    const bool crosses_lip = next_speed * fixed_dt >= remaining;
+    double track_time = fixed_dt;
+    if (crosses_lip) {
+        // Solve remaining = (v + a*t) * t using the same semi-implicit step.
+        // The rationalized root also handles constant speed.
+        const double discriminant = inrun_speed_ * inrun_speed_ + 4.0 * acceleration * remaining;
+        track_time = remaining == 0.0 ? 0.0 : std::min(fixed_dt, 2.0 * remaining /
+            (inrun_speed_ + std::sqrt(std::max(0.0, discriminant))));
+        inrun_speed_ = std::max(0.0, inrun_speed_ + acceleration * track_time);
+        inrun_s_ = profile_.inrun_length();
+    } else {
+        inrun_speed_ = next_speed;
+        inrun_s_ += inrun_speed_ * fixed_dt;
+    }
+
+    const auto point = track.sample(profile_.inrun_x_at_s(inrun_s_));
     position_ = {point.x, point.y, 0.0};
-    const double length = std::hypot(1.0, point.slope);
-    velocity_ = {config_.inrunSpeed / length, config_.inrunSpeed * point.slope / length, 0.0};
-    if (state_ticks_ >= inrun_ticks_) transition(JumpState::Takeoff);
+    const double vx = inrun_speed_ / std::hypot(1.0, point.slope);
+    velocity_ = {vx, vx * point.slope, 0.0};
+    if (!crosses_lip) return;
+    lip_speed_kmh_ = 3.6 * inrun_speed_;
+    transition(JumpState::Takeoff);
+    advance_flight(fixed_dt - track_time);
 }
 
-void JumpSimulation::advance_flight() {
-    ++state_ticks_;
-    constexpr double gravity = 9.81;
-    velocity_.y -= gravity * fixed_dt;
-    const auto next = position_ + velocity_ * fixed_dt;
+void JumpSimulation::advance_flight(double dt) {
+    velocity_.y -= gravity * dt;
+    const auto next = position_ + velocity_ * dt;
     if (const auto contact = profile_.sweep_contact(position_, next)) {
+        if (state_ == JumpState::Takeoff) transition(JumpState::Flight);
         position_ = contact->position;
         transition(JumpState::Landing);
     } else {
@@ -112,10 +130,10 @@ void JumpSimulation::advance_tick(const JumpInput& input) {
         advance_inrun();
         break;
     case JumpState::Takeoff:
-        if (++state_ticks_ >= config_.takeoffTicks) transition(JumpState::Flight);
-        break;
+        transition(JumpState::Flight);
+        [[fallthrough]];
     case JumpState::Flight:
-        advance_flight();
+        advance_flight(fixed_dt);
         break;
     case JumpState::Landing:
         ++state_ticks_;

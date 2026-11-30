@@ -148,9 +148,10 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **DoD:** Symulacja działa niezależnie w CLI/testach (30/60/144 FPS dają wynik w przyjętej tolerancji dla tego samego inputu).
   - **Wynik:** [API i kontrakt czasu](docs/physics/jump-simulation.md). `JumpSimulation` i `ski_jump_cli` działają w buildzie headless bez SDL/Vulkan. Kinematyka poszczególnych faz jest jawnie przejściowa do PHYS-02–05; kontrakt ticków, snapshotów, zdarzeń i inputu jest gotowy.
   - **Weryfikacja (30.11.2026):** Windows Debug CTest 3/3, headless 2/2. CLI K60 dla 30/60/144 FPS zwraca identyczne `Finished`, tick 836, czas 6,966667 s i dystans 61,051068 m. Zakopane kończy w ticku 1005. Testy obejmują także clamp, input na tick, interpolację i stany terminalne.
-- [ ] **PHYS-02 — Fizyka najazdu i przejścia przez próg** `P0` · *Zależy od: PHYS-01*
+- [x] **PHYS-02 — Fizyka najazdu i przejścia przez próg** `P0` · *Zależy od: PHYS-01*
   - **Zakres:** Pozycja `s` po krzywej najazdu, prędkość styczna `v`, przyspieszenie `g·sin(α) − μ·g·cos(α) − opór/m`, integracja półjawnym Eulerem. Belka ustawia początkowe `s`, nie gotową prędkość.
   - **DoD:** Wyższy numer belki (dłuższy najazd) daje wyższą prędkość na progu (w km/h) w identycznych warunkach.
+  - **Weryfikacja:** Prędkość rośnie na każdej z 34 belek Zakopanego. Dla belek 13–15 wynosi kolejno 89,34, 89,71 i 90,08 km/h. [Model, parametry i komenda porównawcza](docs/physics/jump-simulation.md).
 - [ ] **PHYS-03 — Okno wybicia i sylwetka kinematyczna** `P0` · *Zależy od: PHYS-02*
   - **Zakres:** Okno czasowe wybicia (widoczne w trybie łatwym, ukryte w trudnym), impuls zależny od błędu czasowego i cech zawodnika, kinematyczna sylwetka skoczka i nart.
   - **DoD:** Idealne vs spóźnione wybicie daje wyraźnie inną trajektorię i odległość bez teleportacji.

@@ -132,6 +132,15 @@ Cztery deterministyczne strefy rozmieszczają drzewa poza korytarzem sportowym, 
 
 `JumpSimulation` działa headless bez SDL i Vulkana. Zapewnia maszynę stanów od `OnGate` do `Finished`, warianty `Fall` i `Cancelled`, zdarzenia wejścia/wyjścia, niezmienne snapshoty, interpolację oraz rejestr inputu na każdy tick. Akumulator ogranicza czas klatki do 0,25 s. Dostępny jest także `ski_jump_cli` w buildzie pełnym i headless; 30/60/144 FPS dają identyczny wynik. [Angielska dokumentacja API, kinematyka przejściowa i instrukcja CLI](docs/physics/jump-simulation.md).
 
+### PHYS-02 — najazd i pomiar prędkości na progu
+
+Aby wykonać skok z belki 14 w Zakopanem, uruchom z katalogu projektu poniższe polecenie. W ostatnim wierszu `lip_speed_kmh` podaje prędkość na progu. Ostatni argument wybiera belkę (1–34 na Wielkiej Krokwi).
+
+```powershell
+.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 60 12 14
+```
+
+
 ### VK-06 — test aktualizacji pasów
 
 Z katalogu projektu uruchom poniższe polecenia w PowerShellu. Test zmienia kolor jednego pasa w każdej klatce i sprawdza liczbę aktualizacji po wypełnieniu obu slotów. Dla K60 oczekiwany wynik to `terrain_uploads=1` i `marking_uploads=158` (40 pasów przy inicjalizacji obu slotów i 118 pojedynczych aktualizacji).

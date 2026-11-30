@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <cmath>
 #include <limits>
 #include <type_traits>
 #include <vector>
@@ -54,6 +55,7 @@ TEST_CASE("Frame time is clamped and every fixed tick records its input", "[phys
 TEST_CASE("30 60 and 144 FPS produce the same jump and event history", "[phys-01]") {
     const auto definition = ski::sim::hill::load_hill(SKI_TEST_HILL);
     std::vector<JumpSnapshot> results;
+    std::vector<double> lip_speeds;
     std::vector<std::vector<JumpStateEvent>> histories;
     for (const int fps : {30, 60, 144}) {
         JumpSimulation simulation(definition);
@@ -63,9 +65,11 @@ TEST_CASE("30 60 and 144 FPS produce the same jump and event history", "[phys-01
         REQUIRE(simulation.snapshot().state == JumpState::Finished);
         REQUIRE(simulation.input_log().size() == simulation.snapshot().tick);
         results.push_back(simulation.snapshot());
+        lip_speeds.push_back(simulation.lip_speed_kmh().value());
         histories.push_back(simulation.events());
     }
     for (std::size_t i = 1; i < results.size(); ++i) {
+        REQUIRE(lip_speeds[i] == lip_speeds[0]);
         REQUIRE(results[i].tick == results[0].tick);
         REQUIRE_THAT(results[i].time, WithinAbs(results[0].time, 1e-12));
         REQUIRE(results[i].state == results[0].state);
@@ -133,4 +137,78 @@ TEST_CASE("Fall Cancelled and Finished are terminal", "[phys-01]") {
     const auto finished_tick = finished.snapshot().tick;
     finished.advance_tick({.start = true});
     REQUIRE(finished.snapshot().tick == finished_tick);
+}
+
+TEST_CASE("Inrun starts at rest and integrates tangential forces in arc metres", "[phys-02]") {
+    auto def = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    def.inrun = {{-40., 30., 4., -.75}, {0., 0., 4., -.75}};
+    const JumpConfig config{.gateNumber = 2, .skiFriction = .05, .massKg = 60., .dragAreaM2 = .3};
+    JumpSimulation simulation(def, config);
+    simulation.advance_tick({.start = true});
+    REQUIRE(simulation.snapshot().velocity == glm::dvec3(0));
+    REQUIRE_FALSE(simulation.lip_speed_kmh());
+    REQUIRE_THAT(simulation.snapshot().position.x, WithinAbs(-36., 1e-10));
+
+    double s = 5., speed = 0.;
+    for (int i = 0; i < 120; ++i) {
+        const double drag = .5 * 1.225 * .3 * speed * speed;
+        speed += (9.81 * (.6 - .05 * .8) - drag / 60.) * fixed_dt;
+        s += speed * fixed_dt;
+        simulation.advance_tick({});
+    }
+    const auto& snap = simulation.snapshot();
+    REQUIRE(snap.state == JumpState::Inrun);
+    REQUIRE_THAT(snap.position.x, WithinAbs(-40. + .8 * s, 1e-9));
+    REQUIRE_THAT(snap.position.y, WithinAbs(30. - .6 * s, 1e-9));
+    REQUIRE_THAT(snap.velocity.x, WithinAbs(.8 * speed, 1e-9));
+    REQUIRE_THAT(snap.velocity.y, WithinAbs(-.6 * speed, 1e-9));
+}
+
+TEST_CASE("Lip crossing carries tangent velocity through the unused fraction of the tick", "[phys-02]") {
+    auto def = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    def.inrun = {{-4., 3., 4., -.75}, {0., 0., 4., -.75}};
+    const double acceleration = 9.81 * .6;
+    const double time_on_track = .6 * fixed_dt;
+    def.gates = {{1, 5. - acceleration * time_on_track * time_on_track}};
+    JumpSimulation simulation(def, {.skiFriction = 0., .dragAreaM2 = 0.});
+    simulation.advance_tick({.start = true});
+    simulation.advance_tick({});
+    REQUIRE(simulation.snapshot().state == JumpState::Takeoff);
+    const double speed = acceleration * time_on_track;
+    REQUIRE_THAT(simulation.lip_speed_kmh().value(), WithinAbs(speed * 3.6, 1e-9));
+    const double airborne = fixed_dt - time_on_track;
+    const double vx = .8 * speed, vy = -.6 * speed - 9.81 * airborne;
+    REQUIRE_THAT(simulation.snapshot().position.x, WithinAbs(vx * airborne, 1e-9));
+    REQUIRE_THAT(simulation.snapshot().position.y, WithinAbs(vy * airborne, 1e-9));
+    simulation.advance_tick({});
+    REQUIRE(simulation.snapshot().state == JumpState::Flight);
+    REQUIRE_THAT(simulation.snapshot().velocity.x, WithinAbs(vx, 1e-9));
+    REQUIRE_THAT(simulation.snapshot().velocity.y, WithinAbs(vy - 9.81 * fixed_dt, 1e-9));
+}
+
+TEST_CASE("Each higher Zakopane gate gives a higher lip speed in identical conditions", "[phys-02]") {
+    const auto def = ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
+    double previous_speed = 0.;
+    for (int gate = 1; gate <= 34; ++gate) {
+        CAPTURE(gate);
+        JumpSimulation simulation(def, {.gateNumber = gate});
+        run_to_state(simulation, JumpState::Takeoff);
+        REQUIRE(simulation.lip_speed_kmh().value() > previous_speed);
+        previous_speed = *simulation.lip_speed_kmh();
+    }
+}
+
+TEST_CASE("Friction can hold a stationary skier and invalid coefficients are rejected", "[phys-02]") {
+    const auto def = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    JumpSimulation stalled(def, {.skiFriction = 1.0});
+    const auto gate = stalled.snapshot().position;
+    stalled.advance_frame(.25, {.start = true});
+    REQUIRE(stalled.snapshot().position == gate);
+    REQUIRE(stalled.snapshot().velocity == glm::dvec3(0));
+    REQUIRE_FALSE(stalled.lip_speed_kmh());
+    JumpConfig config;
+    SECTION("mass") { config.massKg = 0; }
+    SECTION("friction") { config.skiFriction = -1; }
+    SECTION("drag") { config.dragAreaM2 = std::numeric_limits<double>::quiet_NaN(); }
+    REQUIRE_THROWS_AS(JumpSimulation(def, config), std::invalid_argument);
 }
