@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ski_sim/hill/hill_profile.hpp"
+#include "ski_sim/physics/aerodynamics.hpp"
 
 #include <glm/vec3.hpp>
 
@@ -36,6 +37,7 @@ struct JumpInput {
     double pitch = 0.0;
     double balance = 0.0;
     bool takeoff = false;
+    double skiSpread = 0.0; // -1 parallel, 0 neutral V, +1 widest V
 };
 
 struct TickInput {
@@ -57,6 +59,7 @@ struct JumperPose {
     double extension{}; // 0 = crouch, 1 = extended
     double skiPitch{};  // radians about the lateral axis (positive tips up)
     double skiSpread{}; // half-angle of the V in radians
+    double bank{}; // lateral roll about the ski chord in radians
 };
 
 inline constexpr double ideal_lead_seconds = 0.12;
@@ -84,6 +87,7 @@ struct JumpConfig {
     std::uint32_t landingTicks = 24;
     std::uint32_t outrunTicks = 240;
     double takeoffSkill = 70.0; // 0..100
+    glm::dvec3 windMps{0}; // downhill, up, across the hill
 };
 
 class JumpSimulation {
@@ -101,6 +105,7 @@ public:
     [[nodiscard]] std::optional<double> estimated_time_to_lip() const noexcept;
     [[nodiscard]] bool show_takeoff_cue(bool easy) const noexcept;
     [[nodiscard]] const std::optional<TakeoffResult>& takeoff_result() const noexcept { return takeoff_result_; }
+    [[nodiscard]] const FlightLoads& last_flight_loads() const noexcept { return flight_loads_; }
     [[nodiscard]] const hill::HillProfile& profile() const noexcept { return profile_; }
     [[nodiscard]] const std::vector<TickInput>& input_log() const noexcept { return input_log_; }
     [[nodiscard]] const std::vector<JumpStateEvent>& events() const noexcept { return events_; }
@@ -120,6 +125,8 @@ private:
     std::optional<TakeoffResult> takeoff_result_;
     bool takeoff_held_ = false;
     JumperPose pose_;
+    FlightLoads flight_loads_{};
+    double spread_input_ = 0.0;
     double pitch_ = 0.0;
     double balance_ = 0.0;
     double accumulator_ = 0.0;

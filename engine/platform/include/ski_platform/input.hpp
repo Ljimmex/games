@@ -11,6 +11,8 @@ struct InputState {
     bool key_c = false;
     bool key_ctrl = false;
     bool key_space    = false;
+    bool key_q        = false;
+    bool key_e        = false;
     bool key_w        = false;
     bool key_s        = false;
     bool key_a        = false;

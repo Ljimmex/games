@@ -398,11 +398,15 @@ int main(int argc, char** argv) {
         bool press_pending = false;
         std::string last_title;
         loop.run({
-            [&](const ski::platform::InputDelta&, double) {
+            [&](const ski::platform::InputDelta& input, double) {
                 if (!jump) return;
                 const bool pressed = std::exchange(press_pending, false);
                 const bool on_gate = jump->snapshot().state == physics::JumpState::OnGate;
-                jump->advance_tick({.start = pressed && on_gate, .takeoff = pressed && !on_gate});
+                const auto& keys = input.current;
+                jump->advance_tick({.start = pressed && on_gate,
+                    .pitch = side_camera ? double(keys.key_s - keys.key_w) : 0.0,
+                    .balance = side_camera ? double(keys.key_d - keys.key_a) : 0.0,
+                    .takeoff = pressed && !on_gate, .skiSpread = double(keys.key_e - keys.key_q)});
             },
             [&](double alpha) {
                 if (jump) {

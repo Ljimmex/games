@@ -1,8 +1,8 @@
-# Fixed-step jump simulation, inrun and takeoff
+# Fixed-step jump simulation, takeoff and aerodynamic flight
 
 PHYS-01 adds a headless 120 Hz jump driver with an explicit state machine, immutable snapshots, render interpolation, per-tick input recording and state transition events. It lives in `sim/physics/` and uses only `ski::sim` and GLM; it does not require SDL, Vulkan, a window or a GPU.
 
-PHYS-02 computes speed along the inrun and carries the skier across the lip. PHYS-03 adds a player-timed takeoff impulse and an articulated jumper. The airborne model currently applies gravity. Aerodynamics and landing evaluation belong to PHYS-04 and PHYS-05.
+PHYS-02 computes speed along the inrun and carries the skier across the lip. PHYS-03 adds a player-timed takeoff impulse and an articulated jumper. PHYS-04 integrates lift, drag and gravity from departure through landing contact. PHYS-05 covers landing evaluation.
 
 ## Basic use
 
@@ -46,7 +46,7 @@ s_next = s + v_next × h
 
 The position comes from the hill's arc-length map. World velocity follows the local tangent. A flat or friction-dominated gate can hold the skier at rest. The defaults assume still air, gravity of 9.81 m/s², air density of 1.225 kg/m³, total moving mass of 75 kg, sliding friction of 0.03 and effective drag area of 0.20 m². These are simulation defaults pending PHYS-07 calibration.
 
-When a step reaches the lip, the simulation solves `remaining = (v + a × t) × t` for the time spent on the track. It records `lip_speed_kmh()` at the lip, carries the tangent velocity into the air and applies gravity for the rest of the tick. The `Takeoff` event identifies the crossing tick. Its end-of-tick snapshot can already be past the lip. The speed reading stays available through landing and is empty before the crossing.
+When a step reaches the lip, the simulation solves `remaining = (v + a × t) × t` for the time spent on the track. It records `lip_speed_kmh()` at the lip, carries the tangent velocity into the air and applies flight forces for the rest of the tick. The `Takeoff` event identifies the crossing tick. Its end-of-tick snapshot can already be past the lip. The speed reading stays available through landing and is empty before the crossing.
 
 ## Timing the takeoff (PHYS-03)
 
@@ -75,11 +75,43 @@ foreach ($timing in 'coast','ideal','late') {
 
 | Input | Timing error | Impulse | Landing distance |
 | --- | ---: | ---: | ---: |
-| Coast | — | 0 N·s | 25.77 m |
-| Ideal target | +3.16 ms | 250.24 N·s | 54.79 m |
-| Late target | +103.16 ms | 36.07 N·s | 28.74 m |
+| Coast | — | 0 N·s | 36.84 m |
+| Ideal target | +3.16 ms | 250.24 N·s | 120.77 m |
+| Late target | +103.16 ms | 36.07 N·s | 44.48 m |
 
-All three runs reach the lip at 89.708 km/h. Distances reflect the current gravity-only flight model.
+All three runs reach the lip at 89.708 km/h. Distances use the neutral flight posture in still air.
+
+## Aerodynamic flight (PHYS-04)
+
+Each airborne step, including the fraction after leaving the table, evaluates `u = ground velocity − wind` in hill coordinates. Positive x points downhill, positive y up, and positive z across the hill. `JumpConfig::windMps` supplies a uniform wind vector and defaults to still air. The CLI accepts a positive headwind as a convenience and converts it to a negative x component. Wind acts on flight only in this revision.
+
+The skier adjusts ski pitch toward the relative flight-path angle plus 0.28 radians of neutral incidence. W lowers the ski tips and S raises them in the side camera. A/D banks the skier, tilting the lift vector. Q narrows the skis and E opens them. Releasing the controls returns the skier toward the neutral V. The physics step and rendered pose share ski pitch, opening and bank.
+
+`flight_loads` calculates the signed angle of attack from the flow projected onto the ski chord and banked normal. A piecewise-linear table gives lift and drag coefficients over the full angular range. Lift rises to a peak at 30° and falls toward broadside. A wider V increases both coefficients. The reference area is 0.65 m². These are provisional game coefficients for PHYS-07 calibration. Wind-tunnel research provides context for using posture-dependent aerodynamic forces. [Barnes, Tuplin and Walker, *Flight dynamics of ski jumping*](https://doi.org/10.1177/17543371221111625)
+
+```text
+q = 0.5 × air density × |u|²
+drag = −unit(u) × q × area × CD
+lift = unit(normal perpendicular to u) × q × area × CL
+```
+
+The 120 Hz semi-implicit step adds gravity and damps lateral velocity at 2.5/s. Bank approaches its target exponentially at 5/s and stays within ±0.30 radians. Direction normalization handles vanishing flow and degenerate lift directions. The solver limits relative airspeed and ground speed to 80 m/s and aerodynamic acceleration to 120 m/s². Those limits bound numerical extremes. Swept terrain contact still determines landing. Passing the end of the outrun or descending below the surface outside its width ends the jump as a fall.
+
+To reproduce the wind comparison, run from the project root.
+
+```powershell
+foreach ($wind in -3,0,3) {
+    .\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 120 18 14 ideal $wind | Select-Object -Last 1
+}
+```
+
+| Wind | Lip speed | Landing distance |
+| --- | ---: | ---: |
+| 3 m/s tailwind | 89.708 km/h | 101.35 m |
+| Calm | 89.708 km/h | 120.77 m |
+| 3 m/s headwind | 89.708 km/h | 138.42 m |
+
+`last_flight_loads()` exposes the last airborne force evaluation in newtons, the capped airspeed in m/s, the angle of attack in radians and the coefficient pair. The regression suite checks force directions, speed-squared scaling, ski opening, stall, reversed and zero flow, bounded bank, and the same takeoff in opposing winds.
 
 ## Immutable snapshots and interpolation
 
@@ -89,7 +121,7 @@ Each active tick publishes a new `JumpSnapshot` with tick, simulation time, stat
 
 ## Input recording
 
-Every active fixed tick appends `TickInput` with its tick number, state at the beginning of the tick and complete `JumpInput` value. The current structure contains start, takeoff, telemark, cancel, pitch and lateral balance. A render frame that produces several physics ticks records each tick separately, so replay code does not have to reconstruct input from frame rates.
+Every active fixed tick appends `TickInput` with its tick number, state at the beginning of the tick and complete `JumpInput` value. The current structure contains start, takeoff, telemark, cancel, pitch, lateral balance and ski spread. A render frame that produces several physics ticks records each tick separately, so replay code does not have to reconstruct input from frame rates.
 
 `input_log()` and `events()` return const views owned by the simulation. `profile()` exposes the same hill profile used for takeoff geometry, swept landing contact and calibrated distance reporting.
 
@@ -103,7 +135,7 @@ The `tools` directory is built in both full and headless configurations. Run fro
 .\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\test_hill.json 144 10
 ```
 
-Arguments are hill path, render-frame rate, duration in seconds and an optional gate number (default 1), followed by an optional takeoff input (`coast`, `ideal` or `late`). The CLI prints the selected gate and, after crossing the lip, the measured speed in km/h. A completed jump returns exit code zero. The three K60 runs above finish at tick 918 with a lip speed of 58.865517 km/h.
+Arguments are hill path, render-frame rate, duration in seconds and an optional gate number (default 1), followed by an optional takeoff input (`coast`, `ideal` or `late`) and an optional headwind in m/s. The CLI prints the selected gate and, after crossing the lip, the measured speed in km/h. A completed jump returns exit code zero. The three K60 runs above finish at tick 926 with a lip speed of 58.865517 km/h.
 
 To compare adjacent gates on the Zakopane winter profile, run from the repository root.
 
@@ -113,7 +145,7 @@ foreach ($gate in 13,14,15) {
 }
 ```
 
-With the default coefficients, the three runs produce 89.335, 89.708 and 90.078 km/h respectively. These are simulation results. The distances printed after landing use the provisional ballistic flight model.
+With the default coefficients, the three runs produce 89.335, 89.708 and 90.078 km/h respectively. These are simulation results.
 
 ## Automated coverage
 
@@ -129,3 +161,7 @@ The PHYS-01 Catch2 cases verify:
 - a real `ski_jump_cli` smoke run in both full and headless CTest configurations.
 
 PHYS-02 tests compare the integrated speed and position on a constant grade with an independently calculated sequence of 120 updates. A short inrun forces a crossing partway through a tick and checks both velocity components and the displacement in the air. Further cases cover all 34 Zakopane gates, an athlete held at rest by friction, invalid physical parameters and identical lip speeds at 30, 60 and 144 FPS.
+
+PHYS-03 tests verify early, late, ideal, held and repeated takeoff inputs, the signed timing error, the impulse derived from it, launch velocity changes and the resulting different landing trajectories. The articulated pose is interpolated from the same fixed states used by the physics.
+
+PHYS-04 tests evaluate the polar at 3° increments from −180° to 180°. They cover zero and reversed flow, lift perpendicular to the wind, drag opposing it, dynamic-pressure scaling, ski-opening coefficients, stall, bounded bank, lateral damping, extreme finite wind and saturated controls. Integration runs on Zakopane confirm the same lip speed in calm and opposing winds and ordering of headwind, calm and tailwind landing distances. A 1600-frame desktop run with synchronization validation also completed with zero validation errors and zero live VMA allocations.

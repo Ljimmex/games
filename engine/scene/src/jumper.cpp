@@ -23,6 +23,7 @@ std::vector<render::Instance> pose_jumper(const JumperModel& model,
     const float extension = static_cast<float>(pose.extension);
     auto root = glm::translate(glm::mat4{1}, V(snapshot.position));
     root = glm::rotate(root, static_cast<float>(pose.skiPitch), V{0, 0, 1});
+    root = glm::rotate(root, static_cast<float>(pose.bank), V{1, 0, 0});
     std::vector<render::Instance> parts;
     parts.reserve(14);
     const auto box = [&](glm::mat4 frame, V size, unsigned material) {

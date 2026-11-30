@@ -2,6 +2,7 @@
 #include "ski_sim/physics/jump_sim.hpp"
 
 #include <charconv>
+#include <cmath>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
@@ -22,8 +23,8 @@ int positive_argument(const char* text, const char* name) {
 
 int main(int argc, char** argv) {
     try {
-        if (argc > 6) {
-            std::cerr << "Usage: ski_jump_cli [hill.json] [fps] [seconds] [gate] [coast|ideal|late]\n";
+        if (argc > 7) {
+            std::cerr << "Usage: ski_jump_cli [hill.json] [fps] [seconds] [gate] [coast|ideal|late] [headwind_mps]\n";
             return 2;
         }
         const std::filesystem::path path = argc >= 2 ? argv[1] : "data/hills/test_hill.json";
@@ -32,6 +33,14 @@ int main(int argc, char** argv) {
         const auto definition = ski::sim::hill::load_hill(path);
         ski::sim::physics::JumpConfig config;
         if (argc >= 5) config.gateNumber = positive_argument(argv[4], "gate");
+        if (argc >= 7) {
+            const std::string_view text(argv[6]);
+            double headwind = 0;
+            const auto result = std::from_chars(text.data(), text.data() + text.size(), headwind);
+            if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || !std::isfinite(headwind))
+                throw std::invalid_argument("headwind_mps must be a finite number");
+            config.windMps.x = -headwind;
+        }
         ski::sim::physics::JumpSimulation simulation(definition, config);
         const std::string_view timing = argc >= 6 ? argv[5] : "coast";
         if (timing != "coast" && timing != "ideal" && timing != "late")
@@ -58,11 +67,15 @@ int main(int argc, char** argv) {
                   << " position=(" << snapshot.position.x << ',' << snapshot.position.y
                   << ',' << snapshot.position.z << ')'
                   << " inputs=" << simulation.input_log().size();
-        if (snapshot.state != ski::sim::physics::JumpState::Cancelled && simulation.lip_speed_kmh() &&
+        const bool missed_surface = snapshot.state == ski::sim::physics::JumpState::Fall &&
+            simulation.events().back().from != ski::sim::physics::JumpState::Landing;
+        if (!missed_surface && simulation.profile().has_distance_calibration() &&
+            snapshot.state != ski::sim::physics::JumpState::Cancelled && simulation.lip_speed_kmh() &&
             snapshot.position.x >= simulation.profile().landing().min_x() &&
             snapshot.position.x <= simulation.profile().outrun().max_x())
             std::cout << " distance=" << simulation.profile().distance_at_contact(snapshot.position.x);
         std::cout << " gate=" << config.gateNumber;
+        if (argc >= 7) std::cout << " headwind_mps=" << -config.windMps.x;
         if (const auto speed = simulation.lip_speed_kmh())
             std::cout << " lip_speed_kmh=" << *speed;
         if (const auto& result = simulation.takeoff_result())

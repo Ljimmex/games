@@ -177,13 +177,19 @@ TEST_CASE("Lip crossing carries tangent velocity through the unused fraction of 
     const double speed = acceleration * time_on_track;
     REQUIRE_THAT(simulation.lip_speed_kmh().value(), WithinAbs(speed * 3.6, 1e-9));
     const double airborne = fixed_dt - time_on_track;
-    const double vx = .8 * speed, vy = -.6 * speed - 9.81 * airborne;
-    REQUIRE_THAT(simulation.snapshot().position.x, WithinAbs(vx * airborne, 1e-9));
-    REQUIRE_THAT(simulation.snapshot().position.y, WithinAbs(vy * airborne, 1e-9));
+    const auto net_acceleration = [&] {
+        const auto& loads = simulation.last_flight_loads();
+        return (loads.lift + loads.drag) / 75.0 + glm::dvec3(0, -9.81, 0);
+    };
+    const auto departure = glm::dvec3(.8 * speed, -.6 * speed, 0);
+    const auto velocity = departure + airborne * net_acceleration();
+    REQUIRE_THAT(simulation.snapshot().position.x, WithinAbs(velocity.x * airborne, 1e-9));
+    REQUIRE_THAT(simulation.snapshot().position.y, WithinAbs(velocity.y * airborne, 1e-9));
     simulation.advance_tick({});
     REQUIRE(simulation.snapshot().state == JumpState::Flight);
-    REQUIRE_THAT(simulation.snapshot().velocity.x, WithinAbs(vx, 1e-9));
-    REQUIRE_THAT(simulation.snapshot().velocity.y, WithinAbs(vy - 9.81 * fixed_dt, 1e-9));
+    const auto expected = velocity + fixed_dt * net_acceleration();
+    REQUIRE_THAT(simulation.snapshot().velocity.x, WithinAbs(expected.x, 1e-9));
+    REQUIRE_THAT(simulation.snapshot().velocity.y, WithinAbs(expected.y, 1e-9));
 }
 
 TEST_CASE("Each higher Zakopane gate gives a higher lip speed in identical conditions", "[phys-02]") {
@@ -215,7 +221,7 @@ TEST_CASE("Friction can hold a stationary skier and invalid coefficients are rej
 
 TEST_CASE("Timing and athlete skill change launch velocity and distance at the same lip", "[phys-03]") {
     const auto hill = ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
-    struct Trial { JumpSnapshot crossing; TakeoffResult takeoff; double lipSpeed, distance; };
+    struct Trial { JumpSnapshot crossing; TakeoffResult takeoff; glm::dvec3 force; double lipSpeed, distance; };
     const auto run = [&](double leadTarget, double skill) {
         JumpSimulation sim(hill, {.gateNumber = 14, .takeoffSkill = skill});
         bool saw_cue = false;
@@ -228,12 +234,13 @@ TEST_CASE("Timing and athlete skill change launch velocity and distance at the s
         REQUIRE(saw_cue);
         REQUIRE(sim.snapshot().state == JumpState::Takeoff);
         const auto crossing = sim.snapshot();
+        const auto force = sim.last_flight_loads().lift + sim.last_flight_loads().drag;
         if (leadTarget < 0) REQUIRE_FALSE(sim.takeoff_result());
         else REQUIRE(sim.takeoff_result().has_value());
         const auto takeoff = sim.takeoff_result().value_or(TakeoffResult{});
         run_to_state(sim, JumpState::Landing);
         REQUIRE(sim.snapshot().state == JumpState::Landing);
-        return Trial{crossing, takeoff, *sim.lip_speed_kmh(),
+        return Trial{crossing, takeoff, force, *sim.lip_speed_kmh(),
                      sim.profile().distance_at_contact(sim.snapshot().position.x)};
     };
     const auto coast = run(-1, 70);
@@ -251,14 +258,15 @@ TEST_CASE("Timing and athlete skill change launch velocity and distance at the s
 
     const double slope = hill.inrun.back().slope;
     const auto dv = ideal.crossing.velocity - coast.crossing.velocity;
-    REQUIRE_THAT(dv.x + slope * dv.y, WithinAbs(0.0, 1e-10));
-    REQUIRE_THAT(std::hypot(dv.x, dv.y), WithinAbs(ideal.takeoff.impulseNs / 75., 1e-10));
     // The only position difference at the crossing is motion during the airborne remainder.
     const auto dp = ideal.crossing.position - coast.crossing.position;
     const double airborne = dp.y / dv.y;
     REQUIRE(airborne >= 0);
     REQUIRE(airborne <= fixed_dt);
     REQUIRE_THAT(dp.x, WithinAbs(dv.x * airborne, 1e-10));
+    const auto at_lip = dv - (ideal.force - coast.force) * (airborne / 75.0);
+    REQUIRE_THAT(at_lip.x + slope * at_lip.y, WithinAbs(0.0, 1e-10));
+    REQUIRE_THAT(std::hypot(at_lip.x, at_lip.y), WithinAbs(ideal.takeoff.impulseNs / 75., 1e-10));
 }
 
 TEST_CASE("Early, held and airborne presses cannot produce a second takeoff", "[phys-03]") {

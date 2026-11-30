@@ -155,10 +155,11 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [x] **PHYS-03 — Okno wybicia i sylwetka kinematyczna** `P0` · *Zależy od: PHYS-02*
   - **Zakres:** Okno czasowe wybicia (widoczne w trybie łatwym, ukryte w trudnym), impuls zależny od błędu czasowego i cech zawodnika, kinematyczna sylwetka skoczka i nart.
   - **DoD:** Idealne vs spóźnione wybicie daje wyraźnie inną trajektorię i odległość bez teleportacji.
-  - **Weryfikacja:** Zakopane, belka 14, ta sama prędkość na progu 89,71 km/h. Skok bliski optimum dał 54,79 m, a spóźniony 28,74 m. [Model i procedura testu](docs/physics/jump-simulation.md#timing-the-takeoff-phys-03).
-- [ ] **PHYS-04 — Lot aerodynamiczny (`CL` / `CD`)** `P0` · *Zależy od: PHYS-03*
+  - **Weryfikacja:** Zakopane, belka 14, ta sama prędkość na progu 89,71 km/h. Po dodaniu aerodynamiki PHYS-04 skok bliski optimum daje 120,77 m, a spóźniony 44,48 m. [Model i procedura testu](docs/physics/jump-simulation.md#timing-the-takeoff-phys-03).
+- [x] **PHYS-04 — Lot aerodynamiczny (`CL` / `CD`)** `P0` · *Zależy od: PHYS-03*
   - **Zakres:** Prędkość względem powietrza `u = v − W`, siły nośna i oporu z krzywych zależnych od kąta natarcia i rozstawu nart, grawitacja, ograniczenia i tłumienie balansu bocznego, `safeNormalize` i clamp prędkości.
   - **DoD:** Stabilny lot bez wybuchów numerycznych i `NaN` w skrajnych kątach natarcia.
+  - **Weryfikacja:** Windows Debug CTest 3/3, headless 2/2. Testy objęły kąty od −180° do 180°, zerowy i odwrócony przepływ, skrajny wiatr i samoczynny powrót z przechyłu. Zakopane, belka 14: 101,35 m przy wietrze w plecy 3 m/s, 120,77 m w ciszy i 138,42 m pod narty 3 m/s; wszystkie przy 89,708 km/h na progu. Aplikacja 1600 klatek z walidacją synchronizacji bez błędów i bez aktywnych alokacji VMA. [Model i wyniki](docs/physics/jump-simulation.md#aerodynamic-flight-phys-04).
 - [ ] **PHYS-05 — Lądowanie, telemark, upadek i wybieg** `P0` · *Zależy od: PHYS-04*
   - **Zakres:** `swept collision` z profilem zeskoku i interpolacją czasu kontaktu; ocena prędkości normalnej, pochylenia i timingu telemarku (lądowanie telemarkiem, obunóż lub upadek); pomiar odległości z regulaminowym zaokrągleniem; hamowanie na wybiegu.
   - **DoD:** Brak przenikania przez zeskok przy dużych prędkościach; wykrycie linii upadku jako granicy oceny upadku.

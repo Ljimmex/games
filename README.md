@@ -151,6 +151,16 @@ Z katalogu projektu uruchom tryb łatwy na Wielkiej Krokwi.
 
 Spacja zwalnia belkę. Puść ją i naciśnij ponownie przed krawędzią progu, aby się wybić. W trybie łatwym zielone narty i komunikat w tytule okna wskazują okno wybicia. Parametr `--hard` ukrywa te podpowiedzi. R rozpoczyna kolejną próbę, C przełącza kamerę. [Opis impulsu, animacji i porównanie odległości](docs/physics/jump-simulation.md#timing-the-takeoff-phys-03).
 
+### PHYS-04 — lot aerodynamiczny
+
+W locie z kamerą boczną **W/S** opuszcza lub unosi dzioby nart, a **A/D** przechyla skoczka. **Q/E** zwęża lub poszerza układ V. W konsoli ostatni argument określa wiatr w m/s. Wartość dodatnia oznacza wiatr pod narty, ujemna wiatr w plecy.
+
+```powershell
+.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 120 18 14 ideal 3
+```
+
+[Model sił, jednostki i porównanie trzech skoków](docs/physics/jump-simulation.md#aerodynamic-flight-phys-04).
+
 ### VK-06 — test aktualizacji pasów
 
 Z katalogu projektu uruchom poniższe polecenia w PowerShellu. Test zmienia kolor jednego pasa w każdej klatce i sprawdza liczbę aktualizacji po wypełnieniu obu slotów. Dla K60 oczekiwany wynik to `terrain_uploads=1` i `marking_uploads=158` (40 pasów przy inicjalizacji obu slotów i 118 pojedynczych aktualizacji).

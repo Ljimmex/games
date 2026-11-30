@@ -8,6 +8,7 @@ add_library(ski_sim STATIC
     hill/hill_profile.cpp
     hill/hill_contact.cpp
     hill/mesh_data.cpp
+    physics/aerodynamics.cpp
     physics/jump_sim.cpp
 )
 

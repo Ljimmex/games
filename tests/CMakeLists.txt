@@ -7,6 +7,7 @@ add_executable(ski_sim_tests
     test_hill_contact.cpp
     test_hill_mesh.cpp
     test_jump_sim.cpp
+    test_aerodynamics.cpp
 )
 
 target_link_libraries(ski_sim_tests

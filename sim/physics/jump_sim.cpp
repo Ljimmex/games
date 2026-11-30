@@ -8,7 +8,15 @@ namespace ski::sim::physics {
 
 namespace {
 constexpr double gravity = 9.81;
-constexpr double air_density = 1.225;
+void validate_controls(const JumpInput& input) {
+    if (!std::isfinite(input.pitch) || !std::isfinite(input.balance) || !std::isfinite(input.skiSpread))
+        throw std::invalid_argument("Jump controls must be finite");
+}
+
+constexpr double max_bank = 0.30; // radians
+double approach(double value, double target, double rate, double dt) {
+    return value + std::clamp(target - value, -rate * dt, rate * dt);
+}
 }
 
 std::string_view state_name(JumpState state) noexcept {
@@ -36,6 +44,7 @@ JumpSimulation::JumpSimulation(const hill::HillDefinition& definition, JumpConfi
         !std::isfinite(config_.skiFriction) || config_.skiFriction < 0 ||
         !std::isfinite(config_.dragAreaM2) || config_.dragAreaM2 < 0 ||
         !std::isfinite(config_.takeoffSkill) || config_.takeoffSkill < 0 || config_.takeoffSkill > 100 ||
+        !std::isfinite(config_.windMps.x) || !std::isfinite(config_.windMps.y) || !std::isfinite(config_.windMps.z) ||
         config_.landingTicks == 0 || config_.outrunTicks == 0)
         throw std::invalid_argument("Invalid jump simulation configuration");
     const auto gate = std::ranges::find_if(definition.gates, [this](const auto& candidate) {
@@ -85,18 +94,16 @@ void JumpSimulation::update_pose() {
     if (extending || airborne) target_extension = 1.0;
     if (state_ == JumpState::Landing || state_ == JumpState::Outrun || state_ == JumpState::Finished)
         target_extension = 0.45;
-    const auto approach = [](double value, double target, double rate) {
-        return value + std::clamp(target - value, -rate * fixed_dt, rate * fixed_dt);
-    };
-    pose_.extension = approach(pose_.extension, target_extension, 5.0);
-    pose_.skiSpread = approach(pose_.skiSpread, airborne ? 0.20 : 0.0, 0.8);
+    pose_.extension = approach(pose_.extension, target_extension, 5.0, fixed_dt);
+    if (!airborne) {
+        pose_.skiSpread = approach(pose_.skiSpread, 0, 0.8, fixed_dt);
+        pose_.bank = approach(pose_.bank, 0, 1.8, fixed_dt);
+    }
     if (state_ == JumpState::Inrun)
         pose_.skiPitch = profile_.inrun().angle_radians(position_.x);
-    else if (airborne)
-        pose_.skiPitch = approach(pose_.skiPitch, std::atan2(velocity_.y, velocity_.x), 1.8);
     else if (state_ == JumpState::Landing || state_ == JumpState::Outrun) {
         const auto normal = profile_.sample_normal(position_.x);
-        pose_.skiPitch = approach(pose_.skiPitch, std::atan2(-normal.x, normal.y), 4.0);
+        pose_.skiPitch = approach(pose_.skiPitch, std::atan2(-normal.x, normal.y), 4.0, fixed_dt);
     }
 }
 
@@ -135,7 +142,7 @@ void JumpSimulation::advance_inrun() {
         const double quality = std::max(0.0, 1.0 - std::abs(error) / ideal_lead_seconds);
         const double impulse = (180.0 + 1.1 * config_.takeoffSkill) * quality;
         takeoff_result_ = TakeoffResult{error, impulse};
-        const double normal_speed = impulse / config_.massKg / std::hypot(1.0, point.slope);
+        const double normal_speed = std::min(max_flight_speed, impulse / config_.massKg) / std::hypot(1.0, point.slope);
         velocity_ += glm::dvec3{-point.slope * normal_speed, normal_speed, 0.0};
     }
     transition(JumpState::Takeoff);
@@ -143,7 +150,21 @@ void JumpSimulation::advance_inrun() {
 }
 
 void JumpSimulation::advance_flight(double dt) {
-    velocity_.y -= gravity * dt;
+    velocity_ = limit_flight_speed(velocity_);
+    const auto relative_velocity = velocity_ - config_.windMps;
+    const double path_pitch = std::atan2(relative_velocity.y, relative_velocity.x);
+    const double target_pitch = std::clamp(path_pitch + .28 + .85 * pitch_, -1.50, 1.50);
+    pose_.skiPitch = approach(pose_.skiPitch, target_pitch, 1.8, dt);
+    pose_.skiSpread = approach(pose_.skiSpread, .5 * max_ski_spread * (1.0 + spread_input_), .8, dt);
+    pose_.bank = std::lerp(pose_.bank, max_bank * balance_, -std::expm1(-5.0 * dt));
+
+    flight_loads_ = flight_loads(relative_velocity, pose_.skiPitch, pose_.skiSpread, pose_.bank);
+    const auto force = flight_loads_.lift + flight_loads_.drag;
+    // Bound acceleration even for an extremely small configured mass.
+    auto acceleration = force / std::max(config_.massKg, std::hypot(force.x, force.y, force.z) / 120.0);
+    acceleration.y -= gravity;
+    acceleration.z -= 2.5 * velocity_.z;
+    velocity_ = limit_flight_speed(velocity_ + acceleration * dt);
     const auto next = position_ + velocity_ * dt;
     if (const auto contact = profile_.sweep_contact(position_, next)) {
         if (state_ == JumpState::Takeoff) transition(JumpState::Flight);
@@ -151,16 +172,21 @@ void JumpSimulation::advance_flight(double dt) {
         transition(JumpState::Landing);
     } else {
         position_ = next;
+        const double ground_x = std::clamp(next.x, profile_.landing().min_x(), profile_.outrun().max_x());
+        if (next.x > profile_.outrun().max_x() || next.y < profile_.sample_height(ground_x))
+            transition(JumpState::Fall); // Left the authored surface without a landing contact.
     }
 }
 
 void JumpSimulation::advance_tick(const JumpInput& input) {
     if (terminal(state_)) return;
+    validate_controls(input);
     ++tick_;
     input_log_.push_back({tick_, state_, input});
     previous_.emplace(*current_);
-    pitch_ = input.pitch;
-    balance_ = input.balance;
+    pitch_ = std::clamp(input.pitch, -1.0, 1.0);
+    balance_ = std::clamp(input.balance, -1.0, 1.0);
+    spread_input_ = std::clamp(input.skiSpread, -1.0, 1.0);
     if (input.cancel) {
         transition(JumpState::Cancelled);
         publish_snapshot();
@@ -204,6 +230,7 @@ void JumpSimulation::advance_tick(const JumpInput& input) {
 
 void JumpSimulation::advance_frame(double frame_time, const JumpInput& input) {
     if (!std::isfinite(frame_time)) throw std::invalid_argument("Frame time must be finite");
+    if (!terminal(state_)) validate_controls(input);
     accumulator_ += std::clamp(frame_time, 0.0, max_frame_time);
     while (accumulator_ + 1e-12 >= fixed_dt) {
         advance_tick(input);
@@ -223,7 +250,8 @@ JumpSnapshot JumpSimulation::interpolated(double alpha) const noexcept {
                         std::lerp(a.pitch, b.pitch, alpha), std::lerp(a.balance, b.balance, alpha),
                         {std::lerp(a.pose.extension, b.pose.extension, alpha),
                          std::lerp(a.pose.skiPitch, b.pose.skiPitch, alpha),
-                         std::lerp(a.pose.skiSpread, b.pose.skiSpread, alpha)}};
+                         std::lerp(a.pose.skiSpread, b.pose.skiSpread, alpha),
+                         std::lerp(a.pose.bank, b.pose.bank, alpha)}};
 }
 
 } // namespace ski::sim::physics
