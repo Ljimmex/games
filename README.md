@@ -141,6 +141,16 @@ Aby wykonać skok z belki 14 w Zakopanem, uruchom z katalogu projektu poniższe 
 ```
 
 
+### PHYS-03 — wybicie i sylwetka skoczka
+
+Z katalogu projektu uruchom tryb łatwy na Wielkiej Krokwi.
+
+```powershell
+.\build\windows-debug\app\skoki_app.exe .\data\hills\zakopane.json --easy
+```
+
+Spacja zwalnia belkę. Puść ją i naciśnij ponownie przed krawędzią progu, aby się wybić. W trybie łatwym zielone narty i komunikat w tytule okna wskazują okno wybicia. Parametr `--hard` ukrywa te podpowiedzi. R rozpoczyna kolejną próbę, C przełącza kamerę. [Opis impulsu, animacji i porównanie odległości](docs/physics/jump-simulation.md#timing-the-takeoff-phys-03).
+
 ### VK-06 — test aktualizacji pasów
 
 Z katalogu projektu uruchom poniższe polecenia w PowerShellu. Test zmienia kolor jednego pasa w każdej klatce i sprawdza liczbę aktualizacji po wypełnieniu obu slotów. Dla K60 oczekiwany wynik to `terrain_uploads=1` i `marking_uploads=158` (40 pasów przy inicjalizacji obu slotów i 118 pojedynczych aktualizacji).

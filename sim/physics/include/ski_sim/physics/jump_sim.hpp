@@ -35,6 +35,7 @@ struct JumpInput {
     bool cancel = false;
     double pitch = 0.0;
     double balance = 0.0;
+    bool takeoff = false;
 };
 
 struct TickInput {
@@ -52,6 +53,18 @@ struct JumpStateEvent {
     JumpState to = JumpState::OnGate;
 };
 
+struct JumperPose {
+    double extension{}; // 0 = crouch, 1 = extended
+    double skiPitch{};  // radians about the lateral axis (positive tips up)
+    double skiSpread{}; // half-angle of the V in radians
+};
+
+inline constexpr double ideal_lead_seconds = 0.12;
+struct TakeoffResult {
+    double timingErrorSeconds; // Positive means late.
+    double impulseNs;
+};
+
 struct JumpSnapshot {
     const std::uint64_t tick;
     const double time;
@@ -60,6 +73,7 @@ struct JumpSnapshot {
     const glm::dvec3 velocity;
     const double pitch;
     const double balance;
+    const JumperPose pose;
 };
 
 struct JumpConfig {
@@ -69,6 +83,7 @@ struct JumpConfig {
     double dragAreaM2 = 0.20; // Effective drag area Cd * A in still air.
     std::uint32_t landingTicks = 24;
     std::uint32_t outrunTicks = 240;
+    double takeoffSkill = 70.0; // 0..100
 };
 
 class JumpSimulation {
@@ -83,6 +98,9 @@ public:
     [[nodiscard]] JumpSnapshot interpolated(double alpha) const noexcept;
     [[nodiscard]] double interpolation_alpha() const noexcept { return accumulator_ / fixed_dt; }
     [[nodiscard]] std::optional<double> lip_speed_kmh() const noexcept { return lip_speed_kmh_; }
+    [[nodiscard]] std::optional<double> estimated_time_to_lip() const noexcept;
+    [[nodiscard]] bool show_takeoff_cue(bool easy) const noexcept;
+    [[nodiscard]] const std::optional<TakeoffResult>& takeoff_result() const noexcept { return takeoff_result_; }
     [[nodiscard]] const hill::HillProfile& profile() const noexcept { return profile_; }
     [[nodiscard]] const std::vector<TickInput>& input_log() const noexcept { return input_log_; }
     [[nodiscard]] const std::vector<JumpStateEvent>& events() const noexcept { return events_; }
@@ -98,6 +116,10 @@ private:
     JumpState state_ = JumpState::OnGate;
     glm::dvec3 position_{0.0};
     glm::dvec3 velocity_{0.0};
+    std::optional<double> takeoff_press_time_;
+    std::optional<TakeoffResult> takeoff_result_;
+    bool takeoff_held_ = false;
+    JumperPose pose_;
     double pitch_ = 0.0;
     double balance_ = 0.0;
     double accumulator_ = 0.0;
@@ -108,6 +130,7 @@ private:
 
     void transition(JumpState next);
     void publish_snapshot();
+    void update_pose();
     void advance_inrun();
     void advance_flight(double dt);
 };

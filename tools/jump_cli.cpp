@@ -22,8 +22,8 @@ int positive_argument(const char* text, const char* name) {
 
 int main(int argc, char** argv) {
     try {
-        if (argc > 5) {
-            std::cerr << "Usage: ski_jump_cli [hill.json] [fps] [seconds] [gate]\n";
+        if (argc > 6) {
+            std::cerr << "Usage: ski_jump_cli [hill.json] [fps] [seconds] [gate] [coast|ideal|late]\n";
             return 2;
         }
         const std::filesystem::path path = argc >= 2 ? argv[1] : "data/hills/test_hill.json";
@@ -33,10 +33,16 @@ int main(int argc, char** argv) {
         ski::sim::physics::JumpConfig config;
         if (argc >= 5) config.gateNumber = positive_argument(argv[4], "gate");
         ski::sim::physics::JumpSimulation simulation(definition, config);
-        const ski::sim::physics::JumpInput input{.start = true};
+        const std::string_view timing = argc >= 6 ? argv[5] : "coast";
+        if (timing != "coast" && timing != "ideal" && timing != "late")
+            throw std::invalid_argument("Takeoff timing must be coast, ideal or late");
+        const double lead_target = timing == "late" ? 0.025 : ski::sim::physics::ideal_lead_seconds;
         for (std::int64_t frame = 0; frame < static_cast<std::int64_t>(fps) * seconds &&
-             !ski::sim::physics::terminal(simulation.snapshot().state); ++frame)
-            simulation.advance_frame(1.0 / fps, input);
+             !ski::sim::physics::terminal(simulation.snapshot().state); ++frame) {
+            const auto lead = simulation.estimated_time_to_lip();
+            simulation.advance_frame(1.0 / fps, {.start = true,
+                .takeoff = timing != "coast" && lead && *lead <= lead_target});
+        }
 
         for (const auto& event : simulation.events()) {
             std::cout << event.tick << ' '
@@ -59,6 +65,9 @@ int main(int argc, char** argv) {
         std::cout << " gate=" << config.gateNumber;
         if (const auto speed = simulation.lip_speed_kmh())
             std::cout << " lip_speed_kmh=" << *speed;
+        if (const auto& result = simulation.takeoff_result())
+            std::cout << " takeoff_error_ms=" << 1000.0 * result->timingErrorSeconds
+                      << " impulse_Ns=" << result->impulseNs;
         std::cout << '\n';
         return snapshot.state == ski::sim::physics::JumpState::Finished ? 0 : 1;
     } catch (const std::exception& error) {

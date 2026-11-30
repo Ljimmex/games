@@ -35,6 +35,7 @@ JumpSimulation::JumpSimulation(const hill::HillDefinition& definition, JumpConfi
     if (!std::isfinite(config_.massKg) || config_.massKg <= 0 ||
         !std::isfinite(config_.skiFriction) || config_.skiFriction < 0 ||
         !std::isfinite(config_.dragAreaM2) || config_.dragAreaM2 < 0 ||
+        !std::isfinite(config_.takeoffSkill) || config_.takeoffSkill < 0 || config_.takeoffSkill > 100 ||
         config_.landingTicks == 0 || config_.outrunTicks == 0)
         throw std::invalid_argument("Invalid jump simulation configuration");
     const auto gate = std::ranges::find_if(definition.gates, [this](const auto& candidate) {
@@ -43,6 +44,7 @@ JumpSimulation::JumpSimulation(const hill::HillDefinition& definition, JumpConfi
     if (gate == definition.gates.end()) throw std::invalid_argument("Selected start gate does not exist");
     inrun_s_ = gate->sInrunMeters;
     const auto gate_position = profile_.inrun().sample(profile_.inrun_x_at_s(inrun_s_));
+    pose_.skiPitch = std::atan(gate_position.slope);
     position_ = {gate_position.x, gate_position.y, 0.0};
     events_.push_back({0, JumpEventType::Enter, JumpState::OnGate, JumpState::OnGate});
     publish_snapshot();
@@ -50,7 +52,7 @@ JumpSimulation::JumpSimulation(const hill::HillDefinition& definition, JumpConfi
 }
 
 void JumpSimulation::publish_snapshot() {
-    current_.emplace(JumpSnapshot{tick_, tick_ * fixed_dt, state_, position_, velocity_, pitch_, balance_});
+    current_.emplace(JumpSnapshot{tick_, tick_ * fixed_dt, state_, position_, velocity_, pitch_, balance_, pose_});
 }
 
 void JumpSimulation::transition(JumpState next) {
@@ -62,6 +64,40 @@ void JumpSimulation::transition(JumpState next) {
     state_ticks_ = 0;
     if (next == JumpState::Landing || next == JumpState::Fall || next == JumpState::Cancelled)
         velocity_ = {0.0, 0.0, 0.0};
+}
+
+std::optional<double> JumpSimulation::estimated_time_to_lip() const noexcept {
+    if (state_ != JumpState::Inrun || inrun_speed_ <= 0.0) return std::nullopt;
+    return (profile_.inrun_length() - inrun_s_) / inrun_speed_;
+}
+
+bool JumpSimulation::show_takeoff_cue(bool easy) const noexcept {
+    const auto lead = estimated_time_to_lip();
+    return easy && !takeoff_press_time_ && lead && *lead <= 2.0 * ideal_lead_seconds;
+}
+
+void JumpSimulation::update_pose() {
+    const bool airborne = state_ == JumpState::Takeoff || state_ == JumpState::Flight;
+    const auto lead = estimated_time_to_lip();
+    const bool extending = takeoff_press_time_ && lead && *lead <= 2.0 * ideal_lead_seconds &&
+                           tick_ * fixed_dt - *takeoff_press_time_ <= 2.0 * ideal_lead_seconds;
+    double target_extension = 0.0;
+    if (extending || airborne) target_extension = 1.0;
+    if (state_ == JumpState::Landing || state_ == JumpState::Outrun || state_ == JumpState::Finished)
+        target_extension = 0.45;
+    const auto approach = [](double value, double target, double rate) {
+        return value + std::clamp(target - value, -rate * fixed_dt, rate * fixed_dt);
+    };
+    pose_.extension = approach(pose_.extension, target_extension, 5.0);
+    pose_.skiSpread = approach(pose_.skiSpread, airborne ? 0.20 : 0.0, 0.8);
+    if (state_ == JumpState::Inrun)
+        pose_.skiPitch = profile_.inrun().angle_radians(position_.x);
+    else if (airborne)
+        pose_.skiPitch = approach(pose_.skiPitch, std::atan2(velocity_.y, velocity_.x), 1.8);
+    else if (state_ == JumpState::Landing || state_ == JumpState::Outrun) {
+        const auto normal = profile_.sample_normal(position_.x);
+        pose_.skiPitch = approach(pose_.skiPitch, std::atan2(-normal.x, normal.y), 4.0);
+    }
 }
 
 void JumpSimulation::advance_inrun() {
@@ -93,6 +129,15 @@ void JumpSimulation::advance_inrun() {
     velocity_ = {vx, vx * point.slope, 0.0};
     if (!crosses_lip) return;
     lip_speed_kmh_ = 3.6 * inrun_speed_;
+    if (takeoff_press_time_) {
+        const double lip_time = (tick_ - 1) * fixed_dt + track_time;
+        const double error = *takeoff_press_time_ - (lip_time - ideal_lead_seconds);
+        const double quality = std::max(0.0, 1.0 - std::abs(error) / ideal_lead_seconds);
+        const double impulse = (180.0 + 1.1 * config_.takeoffSkill) * quality;
+        takeoff_result_ = TakeoffResult{error, impulse};
+        const double normal_speed = impulse / config_.massKg / std::hypot(1.0, point.slope);
+        velocity_ += glm::dvec3{-point.slope * normal_speed, normal_speed, 0.0};
+    }
     transition(JumpState::Takeoff);
     advance_flight(fixed_dt - track_time);
 }
@@ -122,6 +167,9 @@ void JumpSimulation::advance_tick(const JumpInput& input) {
         return;
     }
 
+    if (state_ == JumpState::Inrun && input.takeoff && !takeoff_held_ && !takeoff_press_time_)
+        takeoff_press_time_ = (tick_ - 1) * fixed_dt;
+    takeoff_held_ = input.takeoff;
     switch (state_) {
     case JumpState::OnGate:
         if (input.start) transition(JumpState::Inrun);
@@ -150,6 +198,7 @@ void JumpSimulation::advance_tick(const JumpInput& input) {
     case JumpState::Cancelled:
         break;
     }
+    update_pose();
     publish_snapshot();
 }
 
@@ -171,7 +220,10 @@ JumpSnapshot JumpSimulation::interpolated(double alpha) const noexcept {
     const auto interpolate = [alpha](const auto& x, const auto& y) { return x + (y - x) * alpha; };
     return JumpSnapshot{b.tick, std::lerp(a.time, b.time, alpha), b.state,
                         interpolate(a.position, b.position), interpolate(a.velocity, b.velocity),
-                        std::lerp(a.pitch, b.pitch, alpha), std::lerp(a.balance, b.balance, alpha)};
+                        std::lerp(a.pitch, b.pitch, alpha), std::lerp(a.balance, b.balance, alpha),
+                        {std::lerp(a.pose.extension, b.pose.extension, alpha),
+                         std::lerp(a.pose.skiPitch, b.pose.skiPitch, alpha),
+                         std::lerp(a.pose.skiSpread, b.pose.skiSpread, alpha)}};
 }
 
 } // namespace ski::sim::physics

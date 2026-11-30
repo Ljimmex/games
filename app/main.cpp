@@ -3,6 +3,7 @@
 #include "ski_render/renderer.hpp"
 #include "ski_scene/free_camera.hpp"
 #include "ski_scene/hill_scene.hpp"
+#include "ski_scene/jumper.hpp"
 #include <charconv>
 #include <string_view>
 #include "ski_render/swapchain.hpp"
@@ -17,6 +18,11 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <iomanip>
+#include <sstream>
+#include <functional>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -112,7 +118,7 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
                     ski::render::SceneData& scene,
                     ski::scene::HillLineManager& lines,
                     const ski::sim::hill::HillDefinition& definition,
-                    int frame_target) {
+                    int frame_target, const std::function<void()>& animate) {
     const bool update_marking = SDL_getenv("SKI_VK06_STRESS") != nullptr &&
                                 !scene.markings.empty();
     const bool update_target = SDL_getenv("SKI_HILL08_STRESS") != nullptr;
@@ -131,6 +137,7 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
             SDL_Delay(16);
             continue;
         }
+        if (animate) animate();
         if (update_marking) {
             const float shade = (i & 1) ? 0.65f : 1.0f;
             for (auto& vertex : marking.vertices) vertex.color = glm::vec3(shade, 0.08f, 0.08f);
@@ -209,11 +216,21 @@ int main(int argc, char** argv) {
               << " | sim v" << ski::sim::version() << '\n';
 
     try {
-        if (argc > 2) throw std::invalid_argument("Usage: skoki_app [hill.json]");
+        std::optional<bool> easy_mode;
+        std::optional<std::filesystem::path> hill_file;
+        for (int i = 1; i < argc; ++i) {
+            const std::string_view arg(argv[i]);
+            if ((arg == "--easy" || arg == "--hard") && !easy_mode.has_value())
+                easy_mode = arg == "--easy";
+            else if (!arg.starts_with("--") && !hill_file)
+                hill_file = std::filesystem::path(argv[i]);
+            else
+                throw std::invalid_argument("Usage: skoki_app [hill.json] [--easy|--hard]");
+        }
         ski::platform::AppLoop loop;
         const char* base = SDL_GetBasePath();
-        if (argc == 1 && !base) throw std::runtime_error(SDL_GetError());
-        const std::filesystem::path path = argc == 2 ? std::filesystem::path(argv[1]) :
+        if (!hill_file && !base) throw std::runtime_error(SDL_GetError());
+        const std::filesystem::path path = hill_file ? *hill_file :
             std::filesystem::path(base) / "hills" / "test_hill.json";
         const auto definition = ski::sim::hill::load_hill(path);
         const ski::sim::hill::HillProfile profile(definition);
@@ -308,6 +325,18 @@ int main(int argc, char** argv) {
             {static_cast<uint32_t>(initial.w), static_cast<uint32_t>(initial.h)},
             families);
 
+        namespace physics = ski::sim::physics;
+        std::optional<physics::JumpSimulation> jump;
+        physics::JumpConfig jump_config;
+        std::optional<ski::scene::JumperModel> jumper;
+        if (easy_mode.has_value()) {
+            if (definition.gates.empty()) throw std::invalid_argument("Jump mode requires a start gate");
+            jump_config.gateNumber = definition.gates.front().number;
+            jump.emplace(definition, jump_config);
+            jumper = ski::scene::add_jumper(scene);
+            scene.instance_batches[jumper->batch].instances =
+                ski::scene::pose_jumper(*jumper, jump->snapshot(), false);
+        }
         const auto make_renderer = [&](ski::render::SceneData data) {
             return ski::render::Renderer(
                 static_cast<VkInstance>(vk.instance()),
@@ -336,24 +365,86 @@ int main(int argc, char** argv) {
             return run_resize_stress(loop, swapchain, renderer);
         }
 
+        std::optional<physics::JumpState> last_pose_state;
+        const auto draw_jumper = [&](double alpha) {
+            const auto state = jump->snapshot().state;
+            const bool stationary = state == physics::JumpState::OnGate || physics::terminal(state);
+            const auto pose = jump->interpolated(stationary ? 1.0 : alpha);
+            if (!stationary || last_pose_state != state) {
+                auto instances = ski::scene::pose_jumper(*jumper, pose, jump->show_takeoff_cue(*easy_mode));
+                if (frames) scene.instance_batches[jumper->batch].instances = instances;
+                renderer.set_instances(jumper->batch, std::move(instances));
+                last_pose_state = state;
+            }
+            if (side_camera) {
+                const auto centre_of_view = glm::vec3(pose.position) + glm::vec3(1.0f, .8f, 0);
+                renderer.set_view(glm::lookAtRH(centre_of_view + glm::vec3(-.6f, 2.0f, 8.f),
+                                                centre_of_view, glm::vec3(0, 1, 0)));
+            }
+        };
         if (frames) {
+            std::function<void()> animate;
+            if (jump) animate = [&] {
+                const auto lead = jump->estimated_time_to_lip();
+                jump->advance_tick({.start = true, .takeoff = lead && *lead <= physics::ideal_lead_seconds});
+                draw_jumper(1.0);
+            };
             return run_frame_smoke(loop, renderer, scene, lines, definition,
-                                   std::max(1, std::atoi(frames)));
+                                   std::max(1, std::atoi(frames)), animate);
         }
 
         std::cout << "[APP] Vulkan ready — resize the window freely, Esc to quit\n";
 
+        bool press_pending = false;
+        std::string last_title;
         loop.run({
-            /* on_fixed_update */ [](const ski::platform::InputDelta& /*d*/, double /*dt*/) {},
-            /* on_render       */
-            [&](double /*alpha*/) {
+            [&](const ski::platform::InputDelta&, double) {
+                if (!jump) return;
+                const bool pressed = std::exchange(press_pending, false);
+                const bool on_gate = jump->snapshot().state == physics::JumpState::OnGate;
+                jump->advance_tick({.start = pressed && on_gate, .takeoff = pressed && !on_gate});
+            },
+            [&](double alpha) {
+                if (jump) {
+                    draw_jumper(alpha);
+                    const auto state = jump->snapshot().state;
+                    std::string title = cfg.title + (*easy_mode ? " | Easy | " : " | Hard | ");
+                    title += physics::state_name(state);
+                    if (state == physics::JumpState::OnGate) title += " | Space: start";
+                    if (jump->show_takeoff_cue(*easy_mode)) title += " | TAKE OFF [Space]";
+                    else if (*easy_mode) {
+                        const double lead = jump->estimated_time_to_lip().value_or(2.0);
+                        if (lead < 1.0 && lead > 2.0 * physics::ideal_lead_seconds) title += " | Approach";
+                    }
+                    if (physics::terminal(state)) {
+                        if (state == physics::JumpState::Finished && profile.has_distance_calibration()) {
+                            std::ostringstream result;
+                            result << " | " << std::fixed << std::setprecision(1)
+                                   << profile.distance_at_contact(jump->snapshot().position.x) << " m";
+                            title += result.str();
+                        }
+                        title += " | R: retry";
+                    }
+                    if (title != last_title) {
+                        win.set_title(title);
+                        last_title = std::move(title);
+                    }
+                }
                 renderer.draw_frame(window_extent(loop.window()));
             },
-            /* on_event        */ nullptr,
+            [&](void* raw) {
+                const auto& event = *static_cast<const SDL_Event*>(raw);
+                if (!jump || event.type != SDL_EVENT_KEY_DOWN || event.key.repeat) return;
+                if (event.key.scancode == SDL_SCANCODE_SPACE) press_pending = true;
+                if (event.key.scancode == SDL_SCANCODE_R) {
+                    jump.emplace(definition, jump_config);
+                    press_pending = false;
+                }
+            },
             [&](const ski::platform::InputDelta& input, double dt) {
                 if (input.current.key_c && !input.previous.key_c) {
                     side_camera = !side_camera;
-                    win.set_title(cfg.title + (side_camera ? " | Side [C]" : " | Free [C]"));
+                    if (!jump) win.set_title(cfg.title + (side_camera ? " | Side [C]" : " | Free [C]"));
                 }
                 if (!side_camera) camera.update(input.current, static_cast<float>(dt));
                 renderer.set_view(side_camera ? side_view : camera.view());

@@ -152,9 +152,10 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Pozycja `s` po krzywej najazdu, prędkość styczna `v`, przyspieszenie `g·sin(α) − μ·g·cos(α) − opór/m`, integracja półjawnym Eulerem. Belka ustawia początkowe `s`, nie gotową prędkość.
   - **DoD:** Wyższy numer belki (dłuższy najazd) daje wyższą prędkość na progu (w km/h) w identycznych warunkach.
   - **Weryfikacja:** Prędkość rośnie na każdej z 34 belek Zakopanego. Dla belek 13–15 wynosi kolejno 89,34, 89,71 i 90,08 km/h. [Model, parametry i komenda porównawcza](docs/physics/jump-simulation.md).
-- [ ] **PHYS-03 — Okno wybicia i sylwetka kinematyczna** `P0` · *Zależy od: PHYS-02*
+- [x] **PHYS-03 — Okno wybicia i sylwetka kinematyczna** `P0` · *Zależy od: PHYS-02*
   - **Zakres:** Okno czasowe wybicia (widoczne w trybie łatwym, ukryte w trudnym), impuls zależny od błędu czasowego i cech zawodnika, kinematyczna sylwetka skoczka i nart.
   - **DoD:** Idealne vs spóźnione wybicie daje wyraźnie inną trajektorię i odległość bez teleportacji.
+  - **Weryfikacja:** Zakopane, belka 14, ta sama prędkość na progu 89,71 km/h. Skok bliski optimum dał 54,79 m, a spóźniony 28,74 m. [Model i procedura testu](docs/physics/jump-simulation.md#timing-the-takeoff-phys-03).
 - [ ] **PHYS-04 — Lot aerodynamiczny (`CL` / `CD`)** `P0` · *Zależy od: PHYS-03*
   - **Zakres:** Prędkość względem powietrza `u = v − W`, siły nośna i oporu z krzywych zależnych od kąta natarcia i rozstawu nart, grawitacja, ograniczenia i tłumienie balansu bocznego, `safeNormalize` i clamp prędkości.
   - **DoD:** Stabilny lot bez wybuchów numerycznych i `NaN` w skrajnych kątach natarcia.

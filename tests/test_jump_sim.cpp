@@ -212,3 +212,78 @@ TEST_CASE("Friction can hold a stationary skier and invalid coefficients are rej
     SECTION("drag") { config.dragAreaM2 = std::numeric_limits<double>::quiet_NaN(); }
     REQUIRE_THROWS_AS(JumpSimulation(def, config), std::invalid_argument);
 }
+
+TEST_CASE("Timing and athlete skill change launch velocity and distance at the same lip", "[phys-03]") {
+    const auto hill = ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
+    struct Trial { JumpSnapshot crossing; TakeoffResult takeoff; double lipSpeed, distance; };
+    const auto run = [&](double leadTarget, double skill) {
+        JumpSimulation sim(hill, {.gateNumber = 14, .takeoffSkill = skill});
+        bool saw_cue = false;
+        for (int i = 0; i < 2000 && !sim.lip_speed_kmh(); ++i) {
+            const auto lead = sim.estimated_time_to_lip();
+            REQUIRE_FALSE(sim.show_takeoff_cue(false));
+            saw_cue |= sim.show_takeoff_cue(true);
+            sim.advance_tick({.start = true, .takeoff = lead && *lead <= leadTarget});
+        }
+        REQUIRE(saw_cue);
+        REQUIRE(sim.snapshot().state == JumpState::Takeoff);
+        const auto crossing = sim.snapshot();
+        if (leadTarget < 0) REQUIRE_FALSE(sim.takeoff_result());
+        else REQUIRE(sim.takeoff_result().has_value());
+        const auto takeoff = sim.takeoff_result().value_or(TakeoffResult{});
+        run_to_state(sim, JumpState::Landing);
+        REQUIRE(sim.snapshot().state == JumpState::Landing);
+        return Trial{crossing, takeoff, *sim.lip_speed_kmh(),
+                     sim.profile().distance_at_contact(sim.snapshot().position.x)};
+    };
+    const auto coast = run(-1, 70);
+    const auto ideal = run(ideal_lead_seconds, 70);
+    const auto late = run(.025, 70);
+    const auto novice = run(ideal_lead_seconds, 10);
+    REQUIRE(ideal.crossing.tick == coast.crossing.tick);
+    REQUIRE(ideal.lipSpeed == coast.lipSpeed);
+    REQUIRE(std::abs(ideal.takeoff.timingErrorSeconds) < fixed_dt);
+    REQUIRE(late.takeoff.timingErrorSeconds > .08);
+    REQUIRE(ideal.takeoff.impulseNs > novice.takeoff.impulseNs);
+    REQUIRE(late.takeoff.impulseNs > 0);
+    REQUIRE(ideal.distance > late.distance + 5.0);
+    REQUIRE(late.distance > coast.distance);
+
+    const double slope = hill.inrun.back().slope;
+    const auto dv = ideal.crossing.velocity - coast.crossing.velocity;
+    REQUIRE_THAT(dv.x + slope * dv.y, WithinAbs(0.0, 1e-10));
+    REQUIRE_THAT(std::hypot(dv.x, dv.y), WithinAbs(ideal.takeoff.impulseNs / 75., 1e-10));
+    // The only position difference at the crossing is motion during the airborne remainder.
+    const auto dp = ideal.crossing.position - coast.crossing.position;
+    const double airborne = dp.y / dv.y;
+    REQUIRE(airborne >= 0);
+    REQUIRE(airborne <= fixed_dt);
+    REQUIRE_THAT(dp.x, WithinAbs(dv.x * airborne, 1e-10));
+}
+
+TEST_CASE("Early, held and airborne presses cannot produce a second takeoff", "[phys-03]") {
+    const auto hill = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    JumpSimulation sim(hill);
+    SECTION("An early attempt consumes the window") {
+        sim.advance_tick({.start = true});
+        sim.advance_tick({.takeoff = true});
+        sim.advance_tick({});
+        for (int i = 0; i < 2000 && !sim.lip_speed_kmh(); ++i)
+            sim.advance_tick({.takeoff = true});
+        REQUIRE(sim.takeoff_result().value().impulseNs == 0);
+    }
+    SECTION("Holding through release and pressing again in flight gives no impulse") {
+        for (int i = 0; i < 2000 && !sim.lip_speed_kmh(); ++i)
+            sim.advance_tick({.start = true, .takeoff = true});
+        sim.advance_tick({});
+        sim.advance_tick({.takeoff = true});
+        REQUIRE(sim.snapshot().state == JumpState::Flight);
+        REQUIRE_FALSE(sim.takeoff_result());
+    }
+    SECTION("Skill is a finite rating between zero and one hundred") {
+        REQUIRE_THROWS_AS(JumpSimulation(hill, {.takeoffSkill = 101}), std::invalid_argument);
+        REQUIRE_THROWS_AS(JumpSimulation(hill, {.takeoffSkill = -1}), std::invalid_argument);
+        REQUIRE_THROWS_AS(JumpSimulation(hill, {.takeoffSkill = std::numeric_limits<double>::quiet_NaN()}),
+                          std::invalid_argument);
+    }
+}

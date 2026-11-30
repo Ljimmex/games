@@ -1,4 +1,5 @@
 #include "ski_scene/hill_scene.hpp"
+#include "ski_scene/jumper.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <algorithm>
 
@@ -252,4 +253,32 @@ TEST_CASE("Environment profiles change scenery without changing sport identity",
         REQUIRE(styled_profile.sample_height(marker.x) == original_profile.sample_height(marker.x));
         REQUIRE(styled_profile.sample_normal(marker.x) == original_profile.sample_normal(marker.x));
     }
+}
+
+TEST_CASE("Jumper rig attaches both skis and animates the legs from interpolated snapshots", "[phys-03]") {
+    using namespace ski::sim::physics;
+    JumpSimulation sim(ski::sim::hill::load_hill(SKI_TEST_HILL));
+    ski::render::SceneData scene;
+    const auto model = ski::scene::add_jumper(scene);
+    const auto gate = ski::scene::pose_jumper(model, sim.snapshot(), false);
+    const auto cue = ski::scene::pose_jumper(model, sim.snapshot(), true);
+    REQUIRE(gate.size() == 14);
+    REQUIRE(cue.front().material != gate.front().material);
+    REQUIRE(cue.front().transform == gate.front().transform);
+    for (int i = 0; i < 2000 && !sim.lip_speed_kmh(); ++i) {
+        const auto lead = sim.estimated_time_to_lip();
+        sim.advance_tick({.start = true, .takeoff = lead && *lead <= ideal_lead_seconds});
+    }
+    REQUIRE(sim.snapshot().pose.extension > .4);
+    for (int i = 0; i < 20; ++i) sim.advance_tick({});
+    REQUIRE(sim.snapshot().pose.skiSpread > .1);
+    const auto pose = sim.interpolated(.5);
+    const auto air = ski::scene::pose_jumper(model, pose, false);
+    REQUIRE(air.size() == gate.size());
+    // Each ski keeps its 2.45 m length while opening symmetrically in flight.
+    REQUIRE(std::abs(glm::length(glm::vec3(air.front().transform[0])) - 2.45f) < .001f);
+    REQUIRE(air.front().transform[0].z < 0);
+    REQUIRE(air[8].transform[0].z > 0);
+    const auto ski_centre = glm::vec3(air.front().transform[3]);
+    REQUIRE(glm::length(ski_centre - glm::vec3(pose.position)) < .4f);
 }
