@@ -215,3 +215,41 @@ TEST_CASE("Uncalibrated hill lines have an explicit placement", "[hill-08]") {
     REQUIRE(target.placement == ski::scene::HillLinePlacement::Uncalibrated);
     REQUIRE(target.mesh.indices.empty());
 }
+
+TEST_CASE("Environment profiles change scenery without changing sport identity", "[hill-09]") {
+    auto def = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    const ski::sim::hill::HillProfile original_profile(def);
+    const auto original = ski::scene::build_hill_scene(def, original_profile, 2027);
+    REQUIRE(ski::scene::hill_scene_seed(def, 2027) == 2027);
+
+    ski::sim::hill::EnvironmentProfile environment;
+    environment.hillId = def.id;
+    environment.revision = "visual-only.1";
+    environment.units = "m";
+    environment.seed = 17;
+    environment.treePrefab = "tree.pine.snow.v1";
+    environment.towerPrefab = "tower.judge.wood.v1";
+    environment.standPrefab = "stand.wood.six-row.v1";
+    def.environment = environment;
+    REQUIRE_NOTHROW(validate(def));
+    const ski::sim::hill::HillProfile styled_profile(def);
+    REQUIRE(ski::scene::hill_scene_seed(def, 2027) == 17);
+    const auto styled = ski::scene::build_hill_scene(def, styled_profile,
+                                                      ski::scene::hill_scene_seed(def, 2027));
+    REQUIRE(same_mesh(styled.terrain, original.terrain));
+    REQUIRE(styled.markings.size() == original.markings.size());
+    for (std::size_t i = 0; i < styled.markings.size(); ++i)
+        REQUIRE(same_mesh(styled.markings[i], original.markings[i]));
+    REQUIRE(styled.instance_batches.front().instances.front().transform !=
+            original.instance_batches.front().instances.front().transform);
+    REQUIRE(def.id == "test-hill");
+    REQUIRE(def.homologationId == "fictional-test-only");
+    REQUIRE(def.revision == "1");
+    REQUIRE_FALSE(def.reference.has_value());
+    for (const auto& marker : def.measuredMarkers) {
+        REQUIRE(styled_profile.distance_at_contact(marker.x) ==
+                original_profile.distance_at_contact(marker.x));
+        REQUIRE(styled_profile.sample_height(marker.x) == original_profile.sample_height(marker.x));
+        REQUIRE(styled_profile.sample_normal(marker.x) == original_profile.sample_normal(marker.x));
+    }
+}

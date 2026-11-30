@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EnvironmentProfile",
+  "description": "Scenery-only profile referenced by a HillDefinition. Version 1 uses metres and the built-in prefab registry. Cross-file hillId and registry checks are performed by ski_sim.",
+  "type": "object",
+  "required": [
+    "hillId",
+    "version",
+    "revision",
+    "units",
+    "seed",
+    "prefabs"
+  ],
+  "properties": {
+    "hillId": {
+      "type": "string",
+      "pattern": "[^ \\t\\n\\r\\f\\u000b]"
+    },
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "[^ \\t\\n\\r\\f\\u000b]"
+    },
+    "units": {
+      "type": "string",
+      "const": "m"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "prefabs": {
+      "type": "object",
+      "required": [
+        "tree",
+        "tower",
+        "stand"
+      ],
+      "properties": {
+        "tree": {
+          "type": "string",
+          "enum": [
+            "tree.pine.snow.v1"
+          ]
+        },
+        "tower": {
+          "type": "string",
+          "enum": [
+            "tower.judge.wood.v1"
+          ]
+        },
+        "stand": {
+          "type": "string",
+          "enum": [
+            "stand.wood.six-row.v1"
+          ]
+        }
+      }
+    }
+  }
+}

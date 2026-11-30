@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -21,6 +22,13 @@ struct HillReference {
     std::optional<MeasurementRange> measurementRangeMeters; // Official sport distances.
 };
 
+struct EnvironmentProfile {
+    std::string hillId, revision, units;
+    int version = 1;
+    std::uint32_t seed = 2027;
+    std::string treePrefab, towerPrefab, standPrefab;
+};
+
 struct HillDefinition {
     std::string id, homologationId, revision, license, source;
     double k{}, hs{}, basePoints{}, pointsPerMeter{}, gateFactor{}, headFactor{}, tailFactor{};
@@ -29,6 +37,7 @@ struct HillDefinition {
     std::vector<WindZone> windZones;
     std::vector<DistanceMarker> measuredMarkers;
     std::optional<HillReference> reference;
+    std::optional<EnvironmentProfile> environment;
 };
 
 // Throws std::invalid_argument for invalid data. File errors include the path.

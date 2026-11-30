@@ -121,11 +121,13 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Testy:** Zrzuty obu kamer z przeszkodą, wspólną pozycją i celem poza zakresem, brak zmian w kolizji.
   - **Wynik:** [Architektura, sterowanie i cztery zrzuty](docs/hills/line-layer.md). Stabilny slot target korzysta z VK-06; nakładanie ma deterministyczne odseparowanie bez wyłączania depth testu, a cel poza zakresem ma status i znak ostrzegawczy zamiast paska.
   - **Weryfikacja (30.11.2026):** Windows Debug, Radeon RX 6950 XT. Zrzuty kamery bocznej i swobodnej dla targetu na K oraz poza wybiegiem z przeszkodami sceny. Testy potwierdzają niezmienność pozostałych siatek i kolizji. Stres K60 120 klatek z jednym uploadem terenu; K30 i Zakopane z targetem K125 po 120 klatek. Zero błędów walidacji i zero aktywnych alokacji VMA. CTest: headless 1/1, z silnikiem 2/2.
-- [ ] **HILL-09 — Profil otoczenia i rejestr prefabów** `P1` · *Zależy od: HILL-05* · *Złożoność: M*
+- [x] **HILL-09 — Profil otoczenia i rejestr prefabów** `P1` · *Zależy od: HILL-05* · *Złożoność: M*
   - **Cel:** Opisać wygląd konkretnej skoczni niezależnie od jej rewizji sportowej.
   - **Zakres:** Opcjonalna referencja JSON do EnvironmentProfile, walidacja hillId, wersji, jednostek, seedów i identyfikatorów rejestru. Domyślna scena obsługuje stare pliki.
   - **DoD / akceptacja:** Zmiana wyłącznie wyglądu zachowuje ten sam pomiar i kategorię rekordu.
   - **Testy:** Migracja K60/K30 bez pola oraz odrzucenie błędnej referencji.
+  - **Wynik:** [Format, rejestr i zasady migracji](docs/hills/environment-profiles.md). Zakopane używa zewnętrznego profilu z seedem 2027; K60/K30 zachowują stary format. Zmiana seeda zmienia tylko instancje drzew, bez zmiany terenu, linii, pomiaru, homologacji ani metadanych rekordów.
+  - **Weryfikacja (30.11.2026):** Windows Debug. Testy błędnych ścieżek, hillId, wersji, rewizji, jednostek, seedów i rejestru oraz migracji K60/K30. Poprawna składnia 6 plików JSON. CTest: headless 1/1, z silnikiem 2/2. Radeon RX 6950 XT: K60, K30 i Zakopane z profilem zewnętrznym po 120 klatek, zero błędów walidacji i zero aktywnych alokacji VMA; Zakopane zachowało 13210 trójkątów.
 - [ ] **HILL-10 — Teren, strefy i wykluczenia** `P1` · *Zależy od: HILL-09* · *Złożoność: M*
   - **Cel:** Rozmieścić roślinność i zabudowę poza korytarzem sportowym.
   - **Zakres:** Generator wysokości i wielokątów z maską nachylenia, odległości, kamer i toru. Osobny strumień losowy na stabilne ID strefy.

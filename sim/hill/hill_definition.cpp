@@ -15,6 +15,10 @@ void require(bool condition, const std::string& message) {
     if (!condition) throw std::invalid_argument(message);
 }
 
+bool has_text(const std::string& text) {
+    return text.find_first_not_of(" \t\n\r\f\v") != std::string::npos;
+}
+
 double number(const Json& object, const char* key) {
     const auto& value = object.at(key);
     require(value.is_number(), std::string(key) + " must be a number");
@@ -83,6 +87,59 @@ HillDefinition decode(const Json& json) {
     return hill;
 }
 
+EnvironmentProfile decode_environment(const Json& data) {
+    EnvironmentProfile environment;
+    data.at("hillId").get_to(environment.hillId);
+    data.at("revision").get_to(environment.revision);
+    data.at("units").get_to(environment.units);
+    const double version = number(data, "version");
+    require(version == 1 && std::trunc(version) == version, "environment version must be integer 1");
+    environment.version = static_cast<int>(version);
+    const auto& seed = data.at("seed");
+    require(seed.is_number_integer() || seed.is_number_unsigned(),
+            "environment seed must be an unsigned 32-bit integer");
+    std::uint64_t value = 0;
+    if (seed.is_number_unsigned()) {
+        value = seed.get<std::uint64_t>();
+    } else {
+        const auto signed_value = seed.get<std::int64_t>();
+        require(signed_value >= 0, "environment seed must be nonnegative");
+        value = static_cast<std::uint64_t>(signed_value);
+    }
+    require(value <= UINT32_MAX, "environment seed exceeds the unsigned 32-bit range");
+    environment.seed = static_cast<std::uint32_t>(value);
+    const auto& prefabs = data.at("prefabs");
+    prefabs.at("tree").get_to(environment.treePrefab);
+    prefabs.at("tower").get_to(environment.towerPrefab);
+    prefabs.at("stand").get_to(environment.standPrefab);
+    return environment;
+}
+
+void validate_environment(const EnvironmentProfile& environment, const std::string& hill_id) {
+    require(environment.hillId == hill_id, "environment hillId does not match the hill definition");
+    require(environment.version == 1, "unsupported environment profile version");
+    require(has_text(environment.revision), "environment revision must contain text");
+    require(environment.units == "m", "environment units must be 'm'");
+    const std::set<std::string> trees{"tree.pine.snow.v1"};
+    const std::set<std::string> towers{"tower.judge.wood.v1"};
+    const std::set<std::string> stands{"stand.wood.six-row.v1"};
+    require(trees.contains(environment.treePrefab), "unknown tree prefab: " + environment.treePrefab);
+    require(towers.contains(environment.towerPrefab), "unknown tower prefab: " + environment.towerPrefab);
+    require(stands.contains(environment.standPrefab), "unknown stand prefab: " + environment.standPrefab);
+}
+
+EnvironmentProfile load_environment(const std::filesystem::path& path, const std::string& hill_id) {
+    std::ifstream input(path);
+    require(input.good(), "Cannot open environment profile: " + path.string());
+    try {
+        auto environment = decode_environment(Json::parse(input));
+        validate_environment(environment, hill_id);
+        return environment;
+    } catch (const Json::exception& e) {
+        throw std::invalid_argument(path.string() + ": " + e.what());
+    }
+}
+
 bool positive(double value) { return std::isfinite(value) && value > 0; }
 bool close(double a, double b) { return std::abs(a - b) <= 1e-6; }
 
@@ -101,8 +158,7 @@ void profile(const std::vector<ProfilePoint>& points, const std::string& name) {
 
 void validate(const HillDefinition& h) {
     const auto metadata = [](const std::string& text, const char* key) {
-        require(text.find_first_not_of(" \t\n\r\f\v") != std::string::npos,
-                std::string(key) + " must contain text");
+        require(has_text(text), std::string(key) + " must contain text");
     };
     metadata(h.id, "id");
     metadata(h.homologationId, "homologationId");
@@ -135,6 +191,7 @@ void validate(const HillDefinition& h) {
             require(range->minMeters >= 0 && std::isfinite(range->maxMeters) && range->minMeters < range->maxMeters,
                     "measurementRangeMeters must be a finite increasing range of nonnegative distances");
     }
+    if (h.environment) validate_environment(*h.environment, h.id);
 
     std::set<int> gate_numbers;
     for (const auto& gate : h.gates) {
@@ -166,7 +223,20 @@ HillDefinition load_hill(const std::filesystem::path& path) {
     std::ifstream input(path);
     if (!input) throw std::runtime_error("Cannot open hill definition: " + path.string());
     try {
-        auto hill = decode(Json::parse(input));
+        const auto json = Json::parse(input);
+        auto hill = decode(json);
+        validate(hill);
+        if (json.contains("environmentProfile")) {
+            std::string reference;
+            json.at("environmentProfile").get_to(reference);
+            require(has_text(reference), "environmentProfile must contain a relative path");
+            const std::filesystem::path relative(reference);
+            require(!relative.is_absolute() && !relative.has_root_path(),
+                    "environmentProfile must be a relative path");
+            for (const auto& component : relative)
+                require(component != "..", "environmentProfile cannot leave the hill package");
+            hill.environment = load_environment(path.parent_path() / relative, hill.id);
+        }
         validate(hill);
         return hill;
     } catch (const Json::exception& e) {

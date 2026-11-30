@@ -16,3 +16,5 @@ foreach(hill test_hill training_hill zakopane)
     file(GENERATE OUTPUT "$<TARGET_FILE_DIR:skoki_app>/hills/${hill}.json"
         INPUT "${PROJECT_SOURCE_DIR}/data/hills/${hill}.json")
 endforeach()
+file(GENERATE OUTPUT "$<TARGET_FILE_DIR:skoki_app>/hills/environments/zakopane-winter.json"
+    INPUT "${PROJECT_SOURCE_DIR}/data/hills/environments/zakopane-winter.json")

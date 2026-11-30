@@ -1,9 +1,43 @@
 #include "ski_sim/hill/hill_definition.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <stdexcept>
+#include <vector>
 
 using namespace ski::sim::hill;
+
+namespace {
+
+EnvironmentProfile valid_environment(const HillDefinition& hill) {
+    EnvironmentProfile environment;
+    environment.hillId = hill.id;
+    environment.revision = "test.1";
+    environment.units = "m";
+    environment.treePrefab = "tree.pine.snow.v1";
+    environment.towerPrefab = "tower.judge.wood.v1";
+    environment.standPrefab = "stand.wood.six-row.v1";
+    return environment;
+}
+
+struct ScratchFiles {
+    std::vector<std::filesystem::path> paths;
+    ~ScratchFiles() {
+        std::error_code error;
+        for (const auto& path : paths) std::filesystem::remove(path, error);
+    }
+    std::filesystem::path write(const std::string& name, const nlohmann::json& json) {
+        auto path = std::filesystem::current_path() / name;
+        std::ofstream output(path);
+        output << json.dump(2);
+        paths.push_back(path);
+        return path;
+    }
+};
+
+} // namespace
 
 TEST_CASE("Fictional hill loads with separate takeoff and calibrated markers", "[hill]") {
     const auto hill = load_hill(SKI_TEST_HILL);
@@ -39,5 +73,95 @@ TEST_CASE("Hill validator rejects invalid geometry and metadata", "[hill]") {
     SECTION("duplicate gate") { hill.gates.push_back(hill.gates.front()); }
     SECTION("reversed wind zone") { hill.windZones[0].endX = -5; }
     SECTION("reversed measured distances") { hill.measuredMarkers[1].distanceMeters = 1; }
+    SECTION("mismatched environment hill") {
+        hill.environment = valid_environment(hill);
+        hill.environment->hillId = "another-hill";
+    }
+    SECTION("unsupported environment version") {
+        hill.environment = valid_environment(hill);
+        hill.environment->version = 2;
+    }
+    SECTION("blank environment revision") {
+        hill.environment = valid_environment(hill);
+        hill.environment->revision = " ";
+    }
+    SECTION("unsupported environment units") {
+        hill.environment = valid_environment(hill);
+        hill.environment->units = "ft";
+    }
+    SECTION("unknown tree prefab") {
+        hill.environment = valid_environment(hill);
+        hill.environment->treePrefab = "tree.unknown";
+    }
+    SECTION("unknown tower prefab") {
+        hill.environment = valid_environment(hill);
+        hill.environment->towerPrefab = "tower.unknown";
+    }
+    SECTION("unknown stand prefab") {
+        hill.environment = valid_environment(hill);
+        hill.environment->standPrefab = "stand.unknown";
+    }
     REQUIRE_THROWS_AS(validate(hill), std::invalid_argument);
+}
+
+TEST_CASE("Legacy K60 and K30 hills need no environment field", "[hill-09]") {
+    for (const auto path : {SKI_TEST_HILL, SKI_TRAINING_HILL}) {
+        const auto hill = load_hill(path);
+        REQUIRE_FALSE(hill.environment.has_value());
+        REQUIRE_NOTHROW(validate(hill));
+        REQUIRE(hill.measuredMarkers.front().distanceMeters == hill.k);
+        REQUIRE(hill.measuredMarkers.back().distanceMeters == hill.hs);
+    }
+}
+
+TEST_CASE("Zakopane loads its external scenery profile", "[hill-09]") {
+    const auto hill = load_hill(SKI_ZAKOPANE_HILL);
+    REQUIRE(hill.environment.has_value());
+    REQUIRE(hill.environment->hillId == hill.id);
+    REQUIRE(hill.environment->version == 1);
+    REQUIRE(hill.environment->revision == "winter-default.1");
+    REQUIRE(hill.environment->units == "m");
+    REQUIRE(hill.environment->seed == 2027);
+    REQUIRE(hill.environment->treePrefab == "tree.pine.snow.v1");
+    REQUIRE(hill.environment->towerPrefab == "tower.judge.wood.v1");
+    REQUIRE(hill.environment->standPrefab == "stand.wood.six-row.v1");
+}
+
+TEST_CASE("Hill loader rejects broken environment references and data", "[hill-09]") {
+    std::ifstream source(SKI_TEST_HILL);
+    auto hill = nlohmann::json::parse(source);
+    auto environment = nlohmann::json{
+        {"hillId", "test-hill"}, {"version", 1}, {"revision", "test.1"}, {"units", "m"}, {"seed", 2027},
+        {"prefabs", {{"tree", "tree.pine.snow.v1"}, {"tower", "tower.judge.wood.v1"},
+                     {"stand", "stand.wood.six-row.v1"}}}
+    };
+    ScratchFiles files;
+    SECTION("missing profile") {
+        hill["environmentProfile"] = "missing-environment.json";
+    }
+    SECTION("profile leaves package") {
+        hill["environmentProfile"] = "../outside.json";
+    }
+    SECTION("profile has wrong hill id") {
+        environment["hillId"] = "another-hill";
+        files.write("hill09-wrong-id-environment.json", environment);
+        hill["environmentProfile"] = "hill09-wrong-id-environment.json";
+    }
+    SECTION("profile has a negative seed") {
+        environment["seed"] = -1;
+        files.write("hill09-negative-seed-environment.json", environment);
+        hill["environmentProfile"] = "hill09-negative-seed-environment.json";
+    }
+    SECTION("profile seed exceeds 32 bits") {
+        environment["seed"] = 4294967296ULL;
+        files.write("hill09-large-seed-environment.json", environment);
+        hill["environmentProfile"] = "hill09-large-seed-environment.json";
+    }
+    SECTION("profile has unknown registry entry") {
+        environment["prefabs"]["tree"] = "tree.unknown";
+        files.write("hill09-unknown-prefab-environment.json", environment);
+        hill["environmentProfile"] = "hill09-unknown-prefab-environment.json";
+    }
+    const auto path = files.write("hill09-invalid-hill.json", hill);
+    REQUIRE_THROWS_AS(load_hill(path), std::invalid_argument);
 }

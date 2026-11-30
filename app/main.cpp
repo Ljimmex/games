@@ -217,7 +217,7 @@ int main(int argc, char** argv) {
             std::filesystem::path(base) / "hills" / "test_hill.json";
         const auto definition = ski::sim::hill::load_hill(path);
         const ski::sim::hill::HillProfile profile(definition);
-        uint32_t seed = 2027;
+        uint32_t seed = ski::scene::hill_scene_seed(definition, 2027);
         if (const char* raw = SDL_getenv("SKI_SCENE_SEED")) {
             std::string_view value(raw);
             auto end = raw + value.size();

@@ -17,6 +17,8 @@ target_link_libraries(ski_sim_tests
 configure_file(${CMAKE_SOURCE_DIR}/data/hills/test_hill.json test_hill.json COPYONLY)
 configure_file(${CMAKE_SOURCE_DIR}/data/hills/training_hill.json training_hill.json COPYONLY)
 configure_file(${CMAKE_SOURCE_DIR}/data/hills/zakopane.json zakopane.json COPYONLY)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/environments)
+configure_file(${CMAKE_SOURCE_DIR}/data/hills/environments/zakopane-winter.json environments/zakopane-winter.json COPYONLY)
 target_compile_definitions(ski_sim_tests PRIVATE
     SKI_ZAKOPANE_HILL="${CMAKE_CURRENT_BINARY_DIR}/zakopane.json"
     SKI_TEST_HILL="${CMAKE_CURRENT_BINARY_DIR}/test_hill.json"

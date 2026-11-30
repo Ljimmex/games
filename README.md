@@ -120,6 +120,10 @@ Profil zimowy wykorzystuje wymiary certyfikatu FIS 105/POL. Tytuł okna wskazuje
 
 `HillLineManager` i `HillLineRenderer` obsługują znaczniki pomiarowe, kreski co 5 m, K, HS, fall line oraz ruchomy cel przez wspólne deskryptory metryczne. Pokrywające się linie zachowują czytelne kolory bez wyłączania depth testu, a cel poza zakresem pokazuje znak ostrzegawczy zamiast nieprawdziwego paska. Zmienną `SKI_HILL08_TARGET` można ustawić na odległość w metrach, a `SKI_HILL08_CAMERA=free` wybrać kamerę swobodną przy starcie. [Angielska dokumentacja zawiera API, scenariusz stresowy i zrzuty obu kamer](docs/hills/line-layer.md).
 
+### HILL-09 — profile otoczenia i rejestr prefabów
+
+Opcjonalne pole `environmentProfile` wskazuje osobny JSON z seedem i zarejestrowanymi prefabami otoczenia. Wczytywanie sprawdza zgodność `hillId`, wersję, rewizję, jednostki, zakres seeda oraz identyfikatory rejestru. Stare pliki K60/K30 działają bez zmian. Profil wpływa wyłącznie na wygląd: geometria sportowa, pomiar, homologacja i metadane rekordów pozostają niezależne. [Angielska dokumentacja formatu i migracji](docs/hills/environment-profiles.md).
+
 ### VK-06 — test aktualizacji pasów
 
 Z katalogu projektu uruchom poniższe polecenia w PowerShellu. Test zmienia kolor jednego pasa w każdej klatce i sprawdza liczbę aktualizacji po wypełnieniu obu slotów. Dla K60 oczekiwany wynik to `terrain_uploads=1` i `marking_uploads=158` (40 pasów przy inicjalizacji obu slotów i 118 pojedynczych aktualizacji).

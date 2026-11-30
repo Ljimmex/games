@@ -4,6 +4,7 @@
   "revision": "winter-2022.1",
   "license": "Original numeric reconstruction. Source documents remain with FIS and PZN.",
   "source": "FIS winter certificate 105/POL (2022-12-09), https://www.fis-ski.com/DB/v2/download/homologation/34895/certificate. World Cup results (2026-01-11), https://medias3.fis-ski.com/pdf/2026/JP/3114/2026JP3114RL.pdf. See docs/hills/zakopane.md for the derivation and secondary sources",
+  "environmentProfile": "environments/zakopane-winter.json",
   "reference": {
     "approximateGeometry": true,
     "fallLineX": null,
