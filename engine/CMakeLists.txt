@@ -58,7 +58,10 @@ target_link_libraries(ski_render
 )
 ski_apply_project_options(ski_render)
 
-add_library(ski_scene STATIC scene/src/hill_scene.cpp)
+add_library(ski_scene STATIC
+    scene/src/hill_scene.cpp
+    scene/src/hill_lines.cpp
+)
 add_library(ski::scene ALIAS ski_scene)
 target_include_directories(ski_scene PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/scene/include

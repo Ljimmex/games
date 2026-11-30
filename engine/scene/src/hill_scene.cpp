@@ -1,4 +1,5 @@
 #include "ski_scene/hill_scene.hpp"
+#include "mesh_builders.hpp"
 #include <glm/geometric.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <algorithm>
@@ -10,34 +11,11 @@
 namespace ski::scene {
 namespace {
 using namespace sim::hill;
+using namespace detail;
 using V = glm::vec3;
 const V snow{0.83, 0.91, 0.98}, ice{0.38, 0.67, 0.8}, steel{0.09, 0.17, 0.22};
 const V timber{0.44, 0.23, 0.11}, red{0.92, 0.045, 0.05}, blue{0.018, 0.27, 0.76};
 const V pine{0.045, 0.22, 0.16}, rock{0.22, 0.31, 0.34};
-
-void face(MeshData& m, V a, V b, V c, V d, V color) {
-    auto cross = glm::cross(b - a, c - a);
-    if (glm::dot(cross, cross) == 0)
-        return;
-    auto n = glm::normalize(cross);
-    if (m.vertices.size() > UINT32_MAX - 4 || m.indices.size() > UINT32_MAX - 6)
-        throw std::length_error("Hill scenery exceeds mesh limits");
-    auto i = static_cast<std::uint32_t>(m.vertices.size());
-    for (auto p : {a, b, c, d})
-        m.vertices.push_back({p, n, {}, color});
-    m.indices.insert(m.indices.end(), {i, i + 1, i + 2, i, i + 2, i + 3});
-}
-
-void box(MeshData& m, V base, V size, V color) {
-    V x{size.x, 0, 0}, y{0, size.y, 0}, z{0, 0, size.z};
-    V a = base - (x + z) * 0.5f;
-    face(m, a + y, a + y + z, a + x + y + z, a + x + y, color);
-    face(m, a + z, a + x + z, a + x + y + z, a + y + z, color);
-    face(m, a + x, a, a + y, a + x + y, color);
-    face(m, a, a + z, a + y + z, a + y, color);
-    face(m, a + x + z, a + x, a + x + y, a + x + y + z, color);
-    face(m, a, a + x, a + x + z, a + z, color);
-}
 
 void tree(MeshData& m, V base, float h) {
     box(m, base, {h * .09f, h * .32f, h * .09f}, timber);
@@ -58,8 +36,6 @@ void tree(MeshData& m, V base, float h) {
         }
     }
 }
-
-V pt(const ProfilePoint& p, double y, double z) { return {p.x, p.y + y, z}; }
 
 void longitudinal(MeshData& m, const HermiteSpline& spline, bool inrun) {
     auto a = spline.knots().front();
@@ -96,28 +72,6 @@ void longitudinal(MeshData& m, const HermiteSpline& spline, bool inrun) {
     }
 }
 
-const HermiteSpline& ground(const HillProfile& p, double x) {
-    return x <= p.landing().max_x() ? p.landing() : p.outrun();
-}
-
-MeshData stripe(const HillProfile& p, double x, double thickness, V color, bool full) {
-    MeshData mesh;
-    double lo = std::max(p.landing().min_x(), x - thickness * .5);
-    double hi = std::min(p.outrun().max_x(), x + thickness * .5);
-    const auto a = ground(p, lo).sample(lo), b = ground(p, hi).sample(hi);
-    for (int side : {-1, 1}) {
-        double w0 = side * a.width * .5, w1 = side * b.width * .5;
-        double inner = full ? 0. : .73;
-        auto a0 = pt(a, .065, w0 * inner), a1 = pt(a, .065, w0);
-        auto b0 = pt(b, .065, w1 * inner), b1 = pt(b, .065, w1);
-        if (side > 0)
-            face(mesh, a0, a1, b1, b0, color);
-        else
-            face(mesh, a1, a0, b0, b1, color);
-    }
-    return mesh;
-}
-
 // Simple piste signs, readable from the side camera even without a UI overlay.
 void sign(MeshData& mesh, const HillProfile& p, double x, bool hs) {
     const auto at = ground(p, x).sample(x);
@@ -150,38 +104,28 @@ void tower(MeshData& m, V base, float height) {
     box(m, base + V(0, height + 2.3, 0), {4.5, .35, 3.5}, snow);
 }
 
-void markings(render::SceneData& scene, const HillDefinition& def, const HillProfile& p) {
-    for (const auto& marker : def.measuredMarkers)
-        scene.markings.push_back(stripe(p, marker.x, .36, steel, false));
-    if (p.has_distance_calibration()) {
-        const auto mark = [&](double distance, double width, V color, bool full) {
-            const auto target = p.cross_section_at_distance(distance);
-            if (target.status != DistanceQueryStatus::Ok) return;
-            scene.markings.push_back(stripe(p, target.x, width, color, full));
-            if (full)
-                sign(scene.terrain, p, target.x, distance == def.hs);
-        };
-        for (int i = 1; i <= def.hs / 5. + 2; ++i)
-            mark(5. * i, .32, blue, false);
-        mark(def.k, .95, red, true);
-        mark(def.hs, .95, blue, true);
-    } else if (!def.measuredMarkers.empty()) {
-        auto marker = def.measuredMarkers.front();
-        if (marker.distanceMeters == def.k)
-            scene.markings.push_back(stripe(p, marker.x, .95, red, true));
-        if (marker.distanceMeters == def.hs)
-            scene.markings.push_back(stripe(p, marker.x, .95, blue, true));
+void markings(render::SceneData& scene, const HillProfile& profile, const HillLineManager& lines) {
+    auto items = lines.render_all();
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (profile.has_distance_calibration() && items[i].placement == HillLinePlacement::Ok) {
+            const auto owner = lines.descriptors()[i].owner;
+            if (owner == HillLineOwner::ConstructionPoint || owner == HillLineOwner::HillSize)
+                sign(scene.terrain, profile, *items[i].resolved_x, owner == HillLineOwner::HillSize);
+        }
+        scene.markings.push_back(std::move(items[i].mesh));
     }
-    const auto fall_line = def.reference ? def.reference->fallLineX :
-        std::optional{std::lerp(p.outrun().min_x(), p.outrun().max_x(), .65)};
-    if (fall_line)
-        scene.markings.push_back(stripe(p, *fall_line, .6, red, true));
 }
 
 } // namespace
 
 render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const sim::hill::HillProfile& p,
                                    std::uint32_t seed) {
+    const HillLineManager lines(def, p);
+    return build_hill_scene(def, p, lines, seed);
+}
+
+render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const sim::hill::HillProfile& p,
+                                   const HillLineManager& lines, std::uint32_t seed) {
     render::SceneData scene;
     auto& mesh = scene.terrain;
     mesh = tessellate(p);
@@ -190,7 +134,7 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
     longitudinal(mesh, p.inrun(), true);
     longitudinal(mesh, p.landing(), false);
     longitudinal(mesh, p.outrun(), false);
-    markings(scene, def, p);
+    markings(scene, p, lines);
     for (const auto& gate : def.gates) {
         auto at = p.inrun().sample(p.inrun_x_at_s(gate.sInrunMeters));
         box(mesh, pt(at, .4, 0), {.3, .25, at.width}, timber);

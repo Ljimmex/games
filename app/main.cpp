@@ -21,6 +21,18 @@
 
 namespace {
 
+const char* hill_line_status(ski::scene::HillLinePlacement placement) {
+    using ski::scene::HillLinePlacement;
+    switch (placement) {
+    case HillLinePlacement::Ok: return "ok";
+    case HillLinePlacement::Hidden: return "hidden";
+    case HillLinePlacement::Uncalibrated: return "uncalibrated";
+    case HillLinePlacement::BeforeLanding: return "before-landing";
+    case HillLinePlacement::AfterOutrun: return "after-outrun";
+    }
+    return "unknown";
+}
+
 VkExtent2D window_extent(ski::platform::Window& win) {
     const auto size = win.size();
     return {static_cast<uint32_t>(std::max(size.w, 0)),
@@ -98,15 +110,19 @@ int run_resize_stress(ski::platform::AppLoop& loop,
 int run_frame_smoke(ski::platform::AppLoop& loop,
                     ski::render::Renderer& renderer,
                     ski::render::SceneData& scene,
+                    ski::scene::HillLineManager& lines,
+                    const ski::sim::hill::HillDefinition& definition,
                     int frame_target) {
     const bool update_marking = SDL_getenv("SKI_VK06_STRESS") != nullptr &&
                                 !scene.markings.empty();
+    const bool update_target = SDL_getenv("SKI_HILL08_STRESS") != nullptr;
     const bool reload_instances = SDL_getenv("SKI_VK07_RELOAD") != nullptr &&
                                   !scene.instance_batches.empty();
     const auto terrain_uploads = renderer.terrain_upload_count();
     auto marking = update_marking ? scene.markings.front() : ski::sim::hill::MeshData{};
     const auto original_instances = reload_instances ? scene.instance_batches.front().instances
                                                      : std::vector<ski::render::Instance>{};
+    bool expect_single_upload = update_marking && !update_target;
     for (int i = 0; i < frame_target; ++i) {
         if (loop.pump_events()) break;
 
@@ -128,11 +144,30 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
             scene.instance_batches.front().instances = instances;
             renderer.set_instances(0, std::move(instances));
         }
+        if (update_target) {
+            switch ((i / 4) % 5) {
+            case 0: lines.set_target_distance(definition.k); break;
+            case 1: lines.set_target_distance(definition.hs); break;
+            case 2: lines.set_target_distance(-1.); break;
+            case 3: lines.set_target_distance(1'000'000.); break;
+            default: lines.clear_target(); break;
+            }
+            const auto target_index = lines.target_index();
+            auto target = lines.render_line(target_index);
+            const auto& previous = scene.markings[target_index];
+            expect_single_upload = !update_marking && i % 4 >= 2 && !target.mesh.indices.empty() &&
+                                   previous.vertices.size() == target.mesh.vertices.size() &&
+                                   previous.indices.size() == target.mesh.indices.size();
+            scene.markings[target_index] = target.mesh;
+            renderer.update_marking(target_index, std::move(target.mesh));
+        }
         const auto previous_uploads = renderer.marking_upload_count();
         if (!renderer.draw_frame(window_extent(win))) continue;
-        if (update_marking && renderer.frames_rendered() > renderer.k_frames_in_flight &&
+        if (expect_single_upload && renderer.frames_rendered() > renderer.k_frames_in_flight &&
             renderer.marking_upload_count() != previous_uploads + 1)
-            throw std::runtime_error("Expected a single strip upload after both slots were initialized");
+            throw std::runtime_error("Expected a single strip upload at frame " + std::to_string(i) +
+                                     ": previous=" + std::to_string(previous_uploads) +
+                                     " current=" + std::to_string(renderer.marking_upload_count()));
         if (renderer.last_draw_calls() != ski::render::scene_draw_call_count(scene))
             throw std::runtime_error("Unexpected draw count for the active batches");
         std::size_t expected_instances = 0;
@@ -144,6 +179,7 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
     renderer.wait_idle();
 
     const std::uint64_t errors = ski::render::validation_error_count();
+    const auto target = lines.render_line(lines.target_index());
     std::cout << "[VK03] frames rendered=" << renderer.frames_rendered()
               << "  skipped=" << renderer.frames_skipped()
               << "  validation_errors=" << errors << '\n'
@@ -151,7 +187,9 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
               << " marking_uploads=" << renderer.marking_upload_count() << '\n'
               << "[VK07] draw_calls=" << renderer.last_draw_calls()
               << " instances=" << renderer.last_instance_count()
-              << " instance_uploads=" << renderer.instance_upload_count() << '\n';
+              << " instance_uploads=" << renderer.instance_upload_count() << '\n'
+              << "[HILL08] target_status=" << hill_line_status(target.placement)
+              << " overlap=" << target.overlap_count << '\n';
 
     if (errors == 0 && renderer.frames_rendered() >= static_cast<uint64_t>(frame_target) &&
         terrain_uploads == 1 && renderer.terrain_upload_count() == terrain_uploads) {
@@ -187,7 +225,16 @@ int main(int argc, char** argv) {
             if (result.ec != std::errc{} || result.ptr != end)
                 throw std::invalid_argument("SKI_SCENE_SEED must be an unsigned 32-bit integer");
         }
-        auto scene = ski::scene::build_hill_scene(definition, profile, seed);
+        ski::scene::HillLineManager lines(definition, profile);
+        if (const char* raw = SDL_getenv("SKI_HILL08_TARGET")) {
+            std::string_view value(raw);
+            double distance = 0;
+            auto result = std::from_chars(raw, raw + value.size(), distance);
+            if (result.ec != std::errc{} || result.ptr != raw + value.size())
+                throw std::invalid_argument("SKI_HILL08_TARGET must be a finite distance in metres");
+            lines.set_target_distance(distance);
+        }
+        auto scene = ski::scene::build_hill_scene(definition, profile, lines, seed);
         if (const char* raw = SDL_getenv("SKI_VK07_INSTANCES")) {
             std::string_view value(raw);
             std::uint32_t count = 0;
@@ -219,6 +266,11 @@ int main(int argc, char** argv) {
         const auto side_view = glm::lookAtRH(centre + glm::vec3(0, .36, .53) * glm::length(high-low),
                                              centre, glm::vec3(0,1,0));
         bool side_camera = true;
+        if (const char* camera_mode = SDL_getenv("SKI_HILL08_CAMERA")) {
+            const std::string_view mode(camera_mode);
+            if (mode == "free") side_camera = false;
+            else if (mode != "side") throw std::invalid_argument("SKI_HILL08_CAMERA must be side or free");
+        }
         std::size_t triangles = scene.terrain.indices.size() / 3;
         for (const auto& marking : scene.markings) triangles += marking.indices.size() / 3;
         for (const auto& batch : scene.instance_batches)
@@ -234,7 +286,7 @@ int main(int argc, char** argv) {
         cfg.height = 720;
 
         loop.create_window(cfg);
-        loop.window().set_title(cfg.title + " | Side [C]");
+        loop.window().set_title(cfg.title + (side_camera ? " | Side [C]" : " | Free [C]"));
 
         // VK-01: instance + debug messenger + surface + GPU selection.
         // VK-02: logical device + queues.
@@ -278,14 +330,15 @@ int main(int argc, char** argv) {
             std::cout << "[VK07] reload " << warmup.id << " -> " << definition.id << '\n';
         }
         auto renderer = make_renderer(frames ? scene : std::move(scene));
-        renderer.set_view(side_view);
+        renderer.set_view(side_camera ? side_view : camera.view());
 
         if (SDL_getenv("SKI_VK02_STRESS") != nullptr) {
             return run_resize_stress(loop, swapchain, renderer);
         }
 
         if (frames) {
-            return run_frame_smoke(loop, renderer, scene, std::max(1, std::atoi(frames)));
+            return run_frame_smoke(loop, renderer, scene, lines, definition,
+                                   std::max(1, std::atoi(frames)));
         }
 
         std::cout << "[APP] Vulkan ready — resize the window freely, Esc to quit\n";

@@ -115,12 +115,103 @@ TEST_CASE("Reference hills draw the fall line only when its position is known", 
     const auto demo = ski::scene::build_hill_scene(def, profile, 17);
     def.reference.emplace();
     const auto unknown = ski::scene::build_hill_scene(def, profile, 17);
-    REQUIRE(unknown.markings.size() + 1 == demo.markings.size());
+    const auto visible_meshes = [](const auto& scene) {
+        return std::ranges::count_if(scene.markings, [](const auto& mesh) { return !mesh.indices.empty(); });
+    };
+    REQUIRE(unknown.markings.size() == demo.markings.size());
+    REQUIRE(visible_meshes(unknown) + 1 == visible_meshes(demo));
 
     const double x = profile.outrun().min_x() + 1;
     def.reference->fallLineX = x;
-    const auto known = ski::scene::build_hill_scene(def, profile, 17);
-    REQUIRE(known.markings.size() == demo.markings.size());
-    for (const auto& vertex : known.markings.back().vertices)
+    const ski::scene::HillLineManager lines(def, profile);
+    const auto known = ski::scene::build_hill_scene(def, profile, lines, 17);
+    REQUIRE(visible_meshes(known) == visible_meshes(demo));
+    const auto fall_index = static_cast<std::size_t>(std::ranges::find_if(lines.descriptors(),
+        [](const auto& line) { return line.owner == ski::scene::HillLineOwner::FallLine; }) -
+        lines.descriptors().begin());
+    for (const auto& vertex : known.markings.at(fall_index).vertices)
         REQUIRE(std::abs(vertex.position.x - x) <= .301);
+}
+
+TEST_CASE("Hill line descriptors preserve owners labels and metric positions", "[hill-08]") {
+    const auto def = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    const ski::sim::hill::HillProfile profile(def);
+    const ski::scene::HillLineManager lines(def, profile);
+    const auto items = lines.render_all();
+    REQUIRE(items.size() == lines.descriptors().size());
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        const auto& line = lines.descriptors()[i];
+        if (line.owner == ski::scene::HillLineOwner::ConstructionPoint) {
+            REQUIRE(line.label == "K");
+            REQUIRE(items[i].resolved_x == def.measuredMarkers.front().x);
+        }
+        if (line.owner == ski::scene::HillLineOwner::HillSize) {
+            REQUIRE(line.label == "HS");
+            REQUIRE(items[i].resolved_x == def.measuredMarkers.back().x);
+        }
+    }
+    REQUIRE(lines.descriptors()[lines.target_index()].label == "Target");
+    REQUIRE(items[lines.target_index()].placement == ski::scene::HillLinePlacement::Hidden);
+    REQUIRE(items[lines.target_index()].mesh.indices.empty());
+}
+
+TEST_CASE("Changing the target only rebuilds its own hill line geometry", "[hill-08]") {
+    const auto def = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    const ski::sim::hill::HillProfile profile(def);
+    ski::scene::HillLineManager lines(def, profile);
+    const auto before = lines.render_all();
+    const auto terrain = ski::sim::hill::tessellate(profile);
+    const auto hit_before = profile.sweep_contact({55, 0, 0}, {55, -50, 0});
+    lines.set_target_distance(def.k);
+    const auto after = lines.render_all();
+    const auto target_index = lines.target_index();
+    for (std::size_t i = 0; i < before.size(); ++i)
+        if (i != target_index) REQUIRE(same_mesh(before[i].mesh, after[i].mesh));
+    REQUIRE(same_mesh(terrain, ski::sim::hill::tessellate(profile)));
+    REQUIRE(after[target_index].placement == ski::scene::HillLinePlacement::Ok);
+    REQUIRE(after[target_index].resolved_x == def.measuredMarkers.front().x);
+    REQUIRE(after[target_index].overlap_count >= 2);
+    REQUIRE(after[target_index].overlap_index + 1 == after[target_index].overlap_count);
+    REQUIRE_FALSE(after[target_index].mesh.vertices.empty());
+    const auto& vertex = after[target_index].mesh.vertices.front();
+    REQUIRE(vertex.position.y - profile.sample_height(vertex.position.x) > .08f);
+    const auto hit_after = profile.sweep_contact({55, 0, 0}, {55, -50, 0});
+    REQUIRE(hit_before.has_value());
+    REQUIRE(hit_after.has_value());
+    REQUIRE(hit_after->fraction == hit_before->fraction);
+    REQUIRE(hit_after->position == hit_before->position);
+    REQUIRE(hit_after->normal == hit_before->normal);
+}
+
+TEST_CASE("Targets outside the course use warning markers instead of fake stripes", "[hill-08]") {
+    const auto def = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    const ski::sim::hill::HillProfile profile(def);
+    ski::scene::HillLineManager lines(def, profile);
+    lines.set_target_distance(-1);
+    auto target = lines.render_line(lines.target_index());
+    REQUIRE(target.placement == ski::scene::HillLinePlacement::BeforeLanding);
+    REQUIRE_FALSE(target.resolved_x.has_value());
+    REQUIRE_FALSE(target.mesh.indices.empty());
+
+    lines.set_target_distance(1'000'000);
+    target = lines.render_line(lines.target_index());
+    REQUIRE(target.placement == ski::scene::HillLinePlacement::AfterOutrun);
+    REQUIRE_FALSE(target.resolved_x.has_value());
+    REQUIRE_FALSE(target.mesh.indices.empty());
+
+    lines.clear_target();
+    target = lines.render_line(lines.target_index());
+    REQUIRE(target.placement == ski::scene::HillLinePlacement::Hidden);
+    REQUIRE(target.mesh.indices.empty());
+}
+
+TEST_CASE("Uncalibrated hill lines have an explicit placement", "[hill-08]") {
+    auto def = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    def.measuredMarkers.clear();
+    const ski::sim::hill::HillProfile profile(def);
+    ski::scene::HillLineManager lines(def, profile);
+    lines.set_target_distance(def.k);
+    const auto target = lines.render_line(lines.target_index());
+    REQUIRE(target.placement == ski::scene::HillLinePlacement::Uncalibrated);
+    REQUIRE(target.mesh.indices.empty());
 }

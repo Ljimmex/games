@@ -114,11 +114,13 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Testy:** Test punktów pomiarowych, interpolacji, końców zeskoku i celu na samym wybiegu.
   - **Wynik:** [Kontrakt API i opis mapowania](docs/hills/distance-mapping.md). `HillProfile::cross_section_at_distance()` analitycznie odwraca kalibrację używaną przez pomiar kontaktu, a generator pasków K/HS korzysta z tego samego wyniku.
   - **Weryfikacja (30.11.2026):** Windows Debug. Dokładne punkty K60/HS65, K30/HS34 oraz P109/K125/HS140, interpolacja wszystkich sąsiednich par, normalne i szerokości, końce fizycznego zakresu, cel na wybiegu, brak kalibracji i nieprawidłowe argumenty. CTest: headless 1/1, z silnikiem 2/2. Radeon RX 6950 XT: K60, K30 i Zakopane po 120 klatek, zero błędów walidacji i zero aktywnych alokacji VMA przy zamknięciu.
-- [ ] **HILL-08 — Wspólna warstwa linii** `P0` · *Zależy od: HILL-07, HILL-05, VK-06* · *Złożoność: M*
+- [x] **HILL-08 — Wspólna warstwa linii** `P0` · *Zależy od: HILL-07, HILL-05, VK-06* · *Złożoność: M*
   - **Cel:** Użyć jednego opisu dla linii stałych i ruchomych.
   - **Zakres:** HillLineManager przekazuje HillLineRenderer deskryptory metryczne z właścicielem, stylem, etykietą i widocznością. Przenieś K/HS i kreski co 5 m, zachowaj fall line wybiegu.
   - **DoD / akceptacja:** Zmiana celu dotyka tylko jego geometrii. Nakładanie i cel poza zeskokiem mają jednoznaczną prezentację.
   - **Testy:** Zrzuty obu kamer z przeszkodą, wspólną pozycją i celem poza zakresem, brak zmian w kolizji.
+  - **Wynik:** [Architektura, sterowanie i cztery zrzuty](docs/hills/line-layer.md). Stabilny slot target korzysta z VK-06; nakładanie ma deterministyczne odseparowanie bez wyłączania depth testu, a cel poza zakresem ma status i znak ostrzegawczy zamiast paska.
+  - **Weryfikacja (30.11.2026):** Windows Debug, Radeon RX 6950 XT. Zrzuty kamery bocznej i swobodnej dla targetu na K oraz poza wybiegiem z przeszkodami sceny. Testy potwierdzają niezmienność pozostałych siatek i kolizji. Stres K60 120 klatek z jednym uploadem terenu; K30 i Zakopane z targetem K125 po 120 klatek. Zero błędów walidacji i zero aktywnych alokacji VMA. CTest: headless 1/1, z silnikiem 2/2.
 - [ ] **HILL-09 — Profil otoczenia i rejestr prefabów** `P1` · *Zależy od: HILL-05* · *Złożoność: M*
   - **Cel:** Opisać wygląd konkretnej skoczni niezależnie od jej rewizji sportowej.
   - **Zakres:** Opcjonalna referencja JSON do EnvironmentProfile, walidacja hillId, wersji, jednostek, seedów i identyfikatorów rejestru. Domyślna scena obsługuje stare pliki.
