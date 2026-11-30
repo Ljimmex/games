@@ -4,6 +4,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 
 using namespace ski::sim::hill;
@@ -106,4 +107,73 @@ TEST_CASE("A tolerated authoring gap is closed for collision and mesh sampling",
     const auto hit = hill.sweep_contact({x, h + 1, 0}, {x, h - 1, 0});
     REQUIRE(hit);
     REQUIRE_THAT(hit->position.y, WithinAbs(h, 1e-12));
+}
+
+TEST_CASE("Inverse distance mapping reproduces calibration anchors and interpolation", "[hill-07]") {
+    for (const auto path : {SKI_TEST_HILL, SKI_TRAINING_HILL, SKI_ZAKOPANE_HILL}) {
+        const auto def = load_hill(path);
+        const HillProfile hill(def);
+        REQUIRE(hill.has_distance_calibration());
+        for (const auto& marker : def.measuredMarkers) {
+            const auto target = hill.cross_section_at_distance(marker.distanceMeters);
+            REQUIRE(target.status == DistanceQueryStatus::Ok);
+            REQUIRE(target.x == marker.x);
+            REQUIRE(target.y == hill.sample_height(marker.x));
+            REQUIRE(target.normal == hill.sample_normal(marker.x));
+            const auto expected = marker.x <= hill.landing().max_x()
+                ? hill.landing().sample(marker.x) : hill.outrun().sample(marker.x);
+            REQUIRE(target.width == expected.width);
+        }
+        for (std::size_t i = 1; i < def.measuredMarkers.size(); ++i) {
+            const auto& a = def.measuredMarkers[i - 1];
+            const auto& b = def.measuredMarkers[i];
+            const double distance = std::midpoint(a.distanceMeters, b.distanceMeters);
+            const auto target = hill.cross_section_at_distance(distance);
+            REQUIRE(target.status == DistanceQueryStatus::Ok);
+            REQUIRE_THAT(target.x, WithinAbs(std::midpoint(a.x, b.x), 1e-12));
+            REQUIRE_THAT(hill.distance_at_contact(target.x), WithinAbs(distance, 1e-12));
+        }
+    }
+}
+
+TEST_CASE("Inverse distance mapping reports physical boundaries and outrun targets", "[hill-07]") {
+    const auto def = load_hill(SKI_TEST_HILL);
+    const HillProfile hill(def);
+    const double start = hill.landing().min_x();
+    const double end = hill.outrun().max_x();
+    const double low = hill.distance_at_contact(start);
+    const double high = hill.distance_at_contact(end);
+
+    const auto first = hill.cross_section_at_distance(low);
+    const auto last = hill.cross_section_at_distance(high);
+    REQUIRE(first.status == DistanceQueryStatus::Ok);
+    REQUIRE(last.status == DistanceQueryStatus::Ok);
+    REQUIRE(first.x == start);
+    REQUIRE(last.x == end);
+    REQUIRE(hill.cross_section_at_distance(low - .01).status == DistanceQueryStatus::BeforeLanding);
+    REQUIRE(hill.cross_section_at_distance(high + .01).status == DistanceQueryStatus::AfterOutrun);
+
+    const double outrun_x = hill.outrun().min_x() + 4;
+    const auto outrun = hill.cross_section_at_distance(hill.distance_at_contact(outrun_x));
+    REQUIRE(outrun.status == DistanceQueryStatus::Ok);
+    REQUIRE_THAT(outrun.x, WithinAbs(outrun_x, 1e-12));
+    REQUIRE(outrun.x > hill.landing().max_x());
+    REQUIRE(outrun.width == hill.outrun().sample(outrun_x).width);
+    REQUIRE_THROWS_AS(hill.cross_section_at_distance(std::numeric_limits<double>::quiet_NaN()),
+                      std::invalid_argument);
+    REQUIRE_THROWS_AS(hill.cross_section_at_distance(std::numeric_limits<double>::infinity()),
+                      std::invalid_argument);
+}
+
+TEST_CASE("Inverse distance mapping exposes missing or insufficient calibration", "[hill-07]") {
+    auto def = load_hill(SKI_TEST_HILL);
+    def.measuredMarkers.clear();
+    const HillProfile uncalibrated(def);
+    REQUIRE_FALSE(uncalibrated.has_distance_calibration());
+    REQUIRE(uncalibrated.cross_section_at_distance(def.k).status == DistanceQueryStatus::Uncalibrated);
+
+    def.measuredMarkers = {{0, 60}};
+    const HillProfile single_marker(def);
+    REQUIRE_FALSE(single_marker.has_distance_calibration());
+    REQUIRE(single_marker.cross_section_at_distance(def.k).status == DistanceQueryStatus::Uncalibrated);
 }

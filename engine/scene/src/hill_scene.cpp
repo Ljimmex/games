@@ -153,28 +153,15 @@ void tower(MeshData& m, V base, float height) {
 void markings(render::SceneData& scene, const HillDefinition& def, const HillProfile& p) {
     for (const auto& marker : def.measuredMarkers)
         scene.markings.push_back(stripe(p, marker.x, .36, steel, false));
-    // Invert the same calibrated map used to score contacts (including its end extensions).
-    if (def.measuredMarkers.size() >= 2 ||
-        (!def.measuredMarkers.empty() && def.measuredMarkers.front().x > 0 &&
-         def.measuredMarkers.front().distanceMeters > 0)) {
-        double start = p.landing().min_x(), end = p.outrun().max_x();
-        double low = p.distance_at_contact(start), high = p.distance_at_contact(end);
+    if (p.has_distance_calibration()) {
         const auto mark = [&](double distance, double width, V color, bool full) {
-            if (distance < low || distance > high)
-                return;
-            double a = start, b = end;
-            for (int i = 0; i < 50; ++i) {
-                double mid = std::midpoint(a, b);
-                if (p.distance_at_contact(mid) < distance)
-                    a = mid;
-                else
-                    b = mid;
-            }
-            scene.markings.push_back(stripe(p, b, width, color, full));
+            const auto target = p.cross_section_at_distance(distance);
+            if (target.status != DistanceQueryStatus::Ok) return;
+            scene.markings.push_back(stripe(p, target.x, width, color, full));
             if (full)
-                sign(scene.terrain, p, b, distance == def.hs);
+                sign(scene.terrain, p, target.x, distance == def.hs);
         };
-        for (int i = 1; i <= std::min(high / 5., def.hs / 5. + 2); ++i)
+        for (int i = 1; i <= def.hs / 5. + 2; ++i)
             mark(5. * i, .32, blue, false);
         mark(def.k, .95, red, true);
         mark(def.hs, .95, blue, true);

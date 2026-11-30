@@ -145,4 +145,48 @@ double HillProfile::distance_at_contact(double x) const {
     return std::max(0.,
                     std::lerp(prev.distanceMeters, next->distanceMeters, (x - prev.x) / (next->x - prev.x)));
 }
+
+DistanceCrossSection HillProfile::cross_section_at_distance(double distance_meters) const {
+    if (!std::isfinite(distance_meters))
+        throw std::invalid_argument("Distance target must be finite");
+    if (!has_distance_calibration()) return {};
+
+    const double start = landing_.min_x();
+    const double end = outrun_.max_x();
+    const double low = distance_at_contact(start);
+    const double high = distance_at_contact(end);
+    DistanceCrossSection result;
+    if (distance_meters < low) {
+        result.status = DistanceQueryStatus::BeforeLanding;
+        return result;
+    }
+    if (distance_meters > high) {
+        result.status = DistanceQueryStatus::AfterOutrun;
+        return result;
+    }
+
+    if (distance_meters == low)
+        result.x = start;
+    else if (distance_meters == high)
+        result.x = end;
+    else {
+        auto next = std::ranges::lower_bound(markers_, distance_meters, {}, &DistanceMarker::distanceMeters);
+        if (next != markers_.end() && next->distanceMeters == distance_meters) {
+            result.x = next->x;
+        } else {
+            if (next == markers_.begin()) ++next;
+            if (next == markers_.end()) --next;
+            const auto& prev = *(next - 1);
+            const double fraction = (distance_meters - prev.distanceMeters) /
+                                    (next->distanceMeters - prev.distanceMeters);
+            result.x = std::lerp(prev.x, next->x, fraction);
+        }
+    }
+    const auto cross_section = ground(result.x).sample(result.x);
+    result.y = cross_section.y;
+    result.width = cross_section.width;
+    result.normal = normal_from_slope(cross_section.slope);
+    result.status = DistanceQueryStatus::Ok;
+    return result;
+}
 } // namespace ski::sim::hill

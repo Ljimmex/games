@@ -12,6 +12,21 @@ struct HillContact {
     glm::dvec3 position, normal;
 };
 
+enum class DistanceQueryStatus {
+    Ok,
+    Uncalibrated,
+    BeforeLanding,
+    AfterOutrun,
+};
+
+struct DistanceCrossSection {
+    double x = 0;
+    double y = 0;
+    double width = 0;
+    glm::dvec3 normal{0, 1, 0};
+    DistanceQueryStatus status = DistanceQueryStatus::Uncalibrated;
+};
+
 class HermiteSpline {
 public:
     // x is in metres. Queries outside the closed domain throw std::out_of_range.
@@ -44,6 +59,10 @@ public:
     // Unrounded metres. Piecewise linear between markers, with a zero anchor
     // at x=0 when compatible. Extend the nearest calibrated slope at the ends.
     [[nodiscard]] double distance_at_contact(double x) const;
+    [[nodiscard]] bool has_distance_calibration() const { return markers_.size() >= 2; }
+    // Inverse of distance_at_contact. Finite targets outside the authored
+    // landing/outrun return a status instead of throwing or clamping.
+    [[nodiscard]] DistanceCrossSection cross_section_at_distance(double distance_meters) const;
 
     // s increases from zero at the top to the centreline arc length at takeoff.
     [[nodiscard]] double inrun_length() const { return arc_.back().s; }

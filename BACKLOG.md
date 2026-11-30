@@ -107,11 +107,13 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Rozszerzenie 1.1:** Pozyskaj także położenie sportowej fall line, zakres pomiaru i metadane pochodzenia. Przybliżenie oznacz w profilu.
   - **Wynik:** [Profil zimowy i raport źródeł](docs/hills/zakopane.md). Do potwierdzenia pozostają współrzędna linii upadku wyznaczonej przez jury i granice pomiaru organizatora. Oba pola mają wartość `null`.
 
-- [ ] **HILL-07 — Odwrotna mapa odległości** `P0` · *Zależy od: HILL-04* · *Złożoność: S*
+- [x] **HILL-07 — Odwrotna mapa odległości** `P0` · *Zależy od: HILL-04* · *Złożoność: S*
   - **Cel:** Wystawić jedną konwersję metrów sportowych na przekrój zeskoku.
   - **Zakres:** Wynieś odwracanie kalibracji z markings w hill_scene.cpp. Zwracaj x, y, normalną, szerokość i status poza zakresem.
   - **DoD / akceptacja:** Znaczniki K60/K30 trafiają w punkty z JSON. Brak kalibracji ma jawny status.
   - **Testy:** Test punktów pomiarowych, interpolacji, końców zeskoku i celu na samym wybiegu.
+  - **Wynik:** [Kontrakt API i opis mapowania](docs/hills/distance-mapping.md). `HillProfile::cross_section_at_distance()` analitycznie odwraca kalibrację używaną przez pomiar kontaktu, a generator pasków K/HS korzysta z tego samego wyniku.
+  - **Weryfikacja (30.11.2026):** Windows Debug. Dokładne punkty K60/HS65, K30/HS34 oraz P109/K125/HS140, interpolacja wszystkich sąsiednich par, normalne i szerokości, końce fizycznego zakresu, cel na wybiegu, brak kalibracji i nieprawidłowe argumenty. CTest: headless 1/1, z silnikiem 2/2. Radeon RX 6950 XT: K60, K30 i Zakopane po 120 klatek, zero błędów walidacji i zero aktywnych alokacji VMA przy zamknięciu.
 - [ ] **HILL-08 — Wspólna warstwa linii** `P0` · *Zależy od: HILL-07, HILL-05, VK-06* · *Złożoność: M*
   - **Cel:** Użyć jednego opisu dla linii stałych i ruchomych.
   - **Zakres:** HillLineManager przekazuje HillLineRenderer deskryptory metryczne z właścicielem, stylem, etykietą i widocznością. Przenieś K/HS i kreski co 5 m, zachowaj fall line wybiegu.

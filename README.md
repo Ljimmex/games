@@ -112,6 +112,10 @@ Po zbudowaniu wersji Windows Debug uruchom z katalogu projektu:
 
 Profil zimowy wykorzystuje wymiary certyfikatu FIS 105/POL. Tytuł okna wskazuje przybliżoną geometrię. Pochodzenie wymiarów, sposób rozmieszczenia 34 belek i ograniczenia pomiaru opisuje [raport techniczny](docs/hills/zakopane.md).
 
+### HILL-07 — odwrotna mapa odległości
+
+`HillProfile::cross_section_at_distance()` przelicza metry sportowe na współrzędne `x/y`, normalną i szerokość przekroju zeskoku lub wybiegu. Wynik zawiera jawny status dla braku kalibracji oraz celu przed zeskokiem lub za wybiegiem. Pasy K/HS i pomiar kontaktu korzystają z tej samej kalibracji. Kontrakt API, przykład użycia i zakres testów opisuje [dokumentacja odwrotnej mapy odległości](docs/hills/distance-mapping.md).
+
 ### VK-06 — test aktualizacji pasów
 
 Z katalogu projektu uruchom poniższe polecenia w PowerShellu. Test zmienia kolor jednego pasa w każdej klatce i sprawdza liczbę aktualizacji po wypełnieniu obu slotów. Dla K60 oczekiwany wynik to `terrain_uploads=1` i `marking_uploads=158` (40 pasów przy inicjalizacji obu slotów i 118 pojedynczych aktualizacji).
