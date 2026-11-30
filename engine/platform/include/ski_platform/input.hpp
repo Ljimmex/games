@@ -8,6 +8,7 @@ namespace ski::platform {
 /// use is_key_down / is_key_just_pressed for queries.
 struct InputState {
     // --- Keyboard ---
+    bool key_c = false;
     bool key_ctrl = false;
     bool key_space    = false;
     bool key_w        = false;

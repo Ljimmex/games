@@ -313,12 +313,7 @@ void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
     vkCmdBindIndexBuffer(cmd, m_mesh.indices.handle, 0, VK_INDEX_TYPE_UINT32);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline_layout,
                             0, 1, &m_frames[m_ring.slot()].descriptor, 0, nullptr);
-    for (uint32_t surface = 0; surface < m_mesh.surfaces.size(); ++surface) {
-        const auto range = m_mesh.surfaces[surface];
-        vkCmdPushConstants(cmd, m_pipeline_layout, VK_SHADER_STAGE_FRAGMENT_BIT,
-                           0, sizeof(surface), &surface);
-        vkCmdDrawIndexed(cmd, range.count, 1, range.first, 0, 0);
-    }
+    vkCmdDrawIndexed(cmd, m_mesh.index_count, 1, 0, 0, 0);
 
     vkCmdEndRendering(cmd);
 

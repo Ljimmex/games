@@ -10,6 +10,7 @@ namespace ski::sim::hill {
 struct MeshVertex {
     glm::vec3 position, normal;
     glm::vec2 uv; // across the full width [0,1], then longitudinal x in metres
+    glm::vec3 color{1.f};
 };
 
 enum class Surface { Inrun, Takeoff, Landing, Outrun };

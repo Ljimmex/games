@@ -118,6 +118,7 @@ void AppLoop::poll_events(bool& should_quit) {
                 case SDL_SCANCODE_A:      m_input_current.key_a      = true; break;
                 case SDL_SCANCODE_D:      m_input_current.key_d      = true; break;
                 case SDL_SCANCODE_R:      m_input_current.key_r      = true; break;
+                case SDL_SCANCODE_C:      m_input_current.key_c      = true; break;
                 case SDL_SCANCODE_ESCAPE: m_input_current.key_escape = true; break;
                 case SDL_SCANCODE_F11:
                     m_input_current.key_f11 = true;
@@ -138,6 +139,7 @@ void AppLoop::poll_events(bool& should_quit) {
             case SDL_SCANCODE_A:      m_input_current.key_a      = false; break;
             case SDL_SCANCODE_D:      m_input_current.key_d      = false; break;
             case SDL_SCANCODE_R:      m_input_current.key_r      = false; break;
+            case SDL_SCANCODE_C:      m_input_current.key_c      = false; break;
             case SDL_SCANCODE_ESCAPE: m_input_current.key_escape = false; break;
             case SDL_SCANCODE_F11:    m_input_current.key_f11    = false; break;
             default: break;

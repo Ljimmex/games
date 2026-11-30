@@ -81,9 +81,10 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** `SampleHeight(x)`, `SampleNormal(x)`, `swept collision` (przecięcie odcinka ruchu z krzywą profilu) oraz `DistanceAtContact` kalibrowane do oznaczeń pomiarowych/homologacyjnych (nie utożsamiane z poziomym `x`).
   - **DoD:** Przykładowe punkty pomiarowe zwracają dokładnie oczekiwaną odległość z pliku definicji; K i HS zgadzają się z danymi referencyjnymi.
   - **Weryfikacja (30.11.2026):** Linux Debug, 86 asercji w 5 testach HILL-04. Kontakt w punktach K i HS odtwarza odległości z obu fikcyjnych definicji JSON. Sprawdzono m.in. styczność, wielokrotne przecięcia w jednym kroku i krawędzie zeskoku. CTest: headless 1/1, z silnikiem 2/2.
-- [ ] **HILL-05 — Elementy wizualne skoczni i kamery** `P0` · *Zależy od: HILL-03, SCN-01*
+- [x] **HILL-05 — Elementy wizualne skoczni i kamery** `P0` · *Zależy od: HILL-03, SCN-01*
   - **Zakres:** Pasy K/HS, znaczniki odległości, belki startowe, tory najazdowe, fall line oraz deterministyczne (ziarno RNG) prefaby otoczenia (bandy, schody, siatki, drzewa, wieże, trybuny). Dodanie kamery bocznej obok free camera.
   - **DoD:** Skocznia jest czytelna z kamery bocznej i wygląda identycznie przy tym samym ziarnie RNG.
+  - **Weryfikacja:** Linux Debug, K60 i K30 po 120 klatek bez błędów walidacji Vulkan. Dwa zrzuty K60 z ziarnem 2027 są identyczne piksel po pikselu. CTest headless 1/1, z silnikiem 2/2.
 - [ ] **HILL-06 — Pierwsza realna skocznia referencyjna (Zakopane)** `P0` · *Zależy od: HILL-04, HILL-05*
   - **Zakres:** Wprowadzenie profilu Wielkiej Krokwi (K125 / HS140) na bazie dokumentacji homologacyjnej lub jawne oznaczenie profilu jako przybliżony przy braku pełnych danych.
   - **DoD:** Raport różnic i źródeł; poprawne K/HS, belki i kąty względem danych źródłowych.

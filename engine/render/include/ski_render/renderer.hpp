@@ -21,9 +21,9 @@ public:
     static constexpr uint32_t k_frames_in_flight = 2;
 
     struct ClearColor {
-        float r = 0.05f;
-        float g = 0.07f;
-        float b = 0.12f;
+        float r = 0.21f;
+        float g = 0.33f;
+        float b = 0.46f;
         float a = 1.00f;
     };
 
@@ -92,7 +92,7 @@ private:
     VmaAllocator m_allocator{};
     struct RenderMesh {
         Buffer vertices, indices;
-        std::array<sim::hill::IndexRange, 4> surfaces{};
+        uint32_t index_count{};
     };
     RenderMesh m_mesh{};
     VkDescriptorSetLayout m_set_layout{};
@@ -100,7 +100,7 @@ private:
     VkImage m_depth{};
     VkImageView m_depth_view{};
     VmaAllocation m_depth_memory{};
-    static constexpr VkFormat k_depth_format = VK_FORMAT_D16_UNORM;
+    VkFormat m_depth_format = VK_FORMAT_D16_UNORM;
     void create_mesh_resources(const sim::hill::MeshData& mesh);
     void destroy_mesh_resources() noexcept;
     void rebuild_depth();

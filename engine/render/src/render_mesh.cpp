@@ -27,6 +27,10 @@ Renderer::Buffer Renderer::create_buffer(VkDeviceSize size, VkBufferUsageFlags u
 }
 
 void Renderer::create_mesh_resources(const sim::hill::MeshData& mesh) {
+    VkFormatProperties depth_support{};
+    vkGetPhysicalDeviceFormatProperties(m_gpu, VK_FORMAT_D32_SFLOAT, &depth_support);
+    if (depth_support.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)
+        m_depth_format = VK_FORMAT_D32_SFLOAT;
     VmaAllocatorCreateInfo allocator{};
     allocator.instance = m_instance;
     allocator.device = m_device;
@@ -36,7 +40,8 @@ void Renderer::create_mesh_resources(const sim::hill::MeshData& mesh) {
 
     const VkDeviceSize vertex_bytes = mesh.vertices.size() * sizeof(sim::hill::MeshVertex);
     const VkDeviceSize index_bytes = mesh.indices.size() * sizeof(uint32_t);
-    m_mesh.surfaces = mesh.surfaces;
+    if (mesh.indices.size() > UINT32_MAX) throw std::length_error("Scene exceeds indexed draw limit");
+    m_mesh.index_count = static_cast<uint32_t>(mesh.indices.size());
     m_mesh.vertices = create_buffer(vertex_bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT |
                                VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, false);
     m_mesh.indices = create_buffer(index_bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT |
@@ -113,7 +118,7 @@ void Renderer::rebuild_depth() {
     VkImageCreateInfo image{};
     image.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     image.imageType = VK_IMAGE_TYPE_2D;
-    image.format = k_depth_format;
+    image.format = m_depth_format;
     image.extent = {extent.width, extent.height, 1};
     image.mipLevels = image.arrayLayers = 1;
     image.samples = VK_SAMPLE_COUNT_1_BIT;

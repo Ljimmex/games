@@ -32,6 +32,7 @@ if(SKI_BUILD_ENGINE)
         test_swapchain.cpp
         test_frame_sync.cpp
         test_free_camera.cpp
+        test_hill_scene.cpp
     )
 
     target_include_directories(ski_render_tests
@@ -43,11 +44,13 @@ if(SKI_BUILD_ENGINE)
 
     target_link_libraries(ski_render_tests
         PRIVATE
+            ski::scene
             Vulkan::Headers
             glm::glm
             Catch2::Catch2WithMain
     )
 
+    target_compile_definitions(ski_render_tests PRIVATE SKI_TEST_HILL="${CMAKE_CURRENT_BINARY_DIR}/test_hill.json")
     ski_apply_project_options(ski_render_tests)
 
     add_test(NAME ski_render_tests COMMAND ski_render_tests)

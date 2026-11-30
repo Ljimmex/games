@@ -2,6 +2,9 @@
 #include "ski_platform/app_loop.hpp"
 #include "ski_render/renderer.hpp"
 #include "ski_scene/free_camera.hpp"
+#include "ski_scene/hill_scene.hpp"
+#include <charconv>
+#include <string_view>
 #include "ski_render/swapchain.hpp"
 #include "ski_render/vk_context.hpp"
 #include "ski_sim/sim_info.hpp"
@@ -138,7 +141,15 @@ int main(int argc, char** argv) {
             std::filesystem::path(base) / "hills" / "test_hill.json";
         const auto definition = ski::sim::hill::load_hill(path);
         const ski::sim::hill::HillProfile profile(definition);
-        const auto mesh = ski::sim::hill::tessellate(profile);
+        uint32_t seed = 2027;
+        if (const char* raw = SDL_getenv("SKI_SCENE_SEED")) {
+            std::string_view value(raw);
+            auto end = raw + value.size();
+            auto result = std::from_chars(raw, end, seed);
+            if (result.ec != std::errc{} || result.ptr != end)
+                throw std::invalid_argument("SKI_SCENE_SEED must be an unsigned 32-bit integer");
+        }
+        const auto mesh = ski::scene::build_hill_scene(definition, profile, seed);
         auto low = mesh.vertices.front().position;
         auto high = low;
         for (const auto& vertex : mesh.vertices) {
@@ -148,6 +159,9 @@ int main(int argc, char** argv) {
         const auto centre = (low + high) * 0.5f;
         const auto offset = glm::normalize(glm::vec3(-0.20f, 0.75f, 1.f)) * glm::length(high - low) * 0.71f;
         ski::scene::FreeCamera camera(centre + offset, centre);
+        const auto side_view = glm::lookAtRH(centre + glm::vec3(0, .36, .53) * glm::length(high-low),
+                                             centre, glm::vec3(0,1,0));
+        bool side_camera = true;
         std::cout << "[HILL] " << definition.id << " | " << mesh.indices.size() / 3 << " triangles\n";
 
         ski::platform::WindowConfig cfg;
@@ -156,6 +170,7 @@ int main(int argc, char** argv) {
         cfg.height = 720;
 
         loop.create_window(cfg);
+        loop.window().set_title(cfg.title + " | Side [C]");
 
         // VK-01: instance + debug messenger + surface + GPU selection.
         // VK-02: logical device + queues.
@@ -186,7 +201,7 @@ int main(int argc, char** argv) {
             static_cast<VkQueue>(vk.present_queue()),
             vk.queue_families().graphics,
             swapchain, mesh);
-        renderer.set_view(camera.view());
+        renderer.set_view(side_view);
 
         if (SDL_getenv("SKI_VK02_STRESS") != nullptr) {
             return run_resize_stress(loop, swapchain, renderer);
@@ -206,8 +221,12 @@ int main(int argc, char** argv) {
             },
             /* on_event        */ nullptr,
             [&](const ski::platform::InputDelta& input, double dt) {
-                camera.update(input.current, static_cast<float>(dt));
-                renderer.set_view(camera.view());
+                if (input.current.key_c && !input.previous.key_c) {
+                    side_camera = !side_camera;
+                    win.set_title(cfg.title + (side_camera ? " | Side [C]" : " | Free [C]"));
+                }
+                if (!side_camera) camera.update(input.current, static_cast<float>(dt));
+                renderer.set_view(side_camera ? side_view : camera.view());
             }
         });
 

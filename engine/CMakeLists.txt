@@ -58,6 +58,12 @@ target_link_libraries(ski_render
 )
 ski_apply_project_options(ski_render)
 
+add_library(ski_scene STATIC scene/src/hill_scene.cpp)
+add_library(ski::scene ALIAS ski_scene)
+target_include_directories(ski_scene PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/scene/include)
+target_link_libraries(ski_scene PUBLIC ski::sim)
+ski_apply_project_options(ski_scene)
+
 # --- full engine (aggregates platform + render + audio) ---
 add_library(ski_engine STATIC
     src/engine_stub.cpp
@@ -66,7 +72,6 @@ add_library(ski::engine ALIAS ski_engine)
 
 target_include_directories(ski_engine
     PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/scene/include
         ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE
         ${MINIAUDIO_INCLUDE_DIRS}
@@ -74,5 +79,6 @@ target_include_directories(ski_engine
 target_link_libraries(ski_engine
     PUBLIC
         ski::render
+        ski::scene
 )
 ski_apply_project_options(ski_engine)

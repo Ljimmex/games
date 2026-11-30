@@ -39,9 +39,6 @@ void Renderer::destroy_shader_modules() noexcept {
 void Renderer::create_pipeline_layout() {
     VkPipelineLayoutCreateInfo info{};
     info.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    const VkPushConstantRange material{VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(uint32_t)};
-    info.pushConstantRangeCount = 1;
-    info.pPushConstantRanges = &material;
     info.setLayoutCount = 1;
     info.pSetLayouts = &m_set_layout;
     check(vkCreatePipelineLayout(m_device, &info, nullptr, &m_pipeline_layout),
@@ -76,7 +73,7 @@ void Renderer::ensure_pipeline() {
     const VkVertexInputAttributeDescription attributes[] = {
         {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(MeshVertex, position)},
         {1, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(MeshVertex, normal)},
-        {2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(MeshVertex, uv)},
+        {2, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(MeshVertex, color)},
     };
     vertices.vertexBindingDescriptionCount = 1;
     vertices.vertexAttributeDescriptionCount = 3;
@@ -85,7 +82,7 @@ void Renderer::ensure_pipeline() {
     VkPipelineDepthStencilStateCreateInfo depth{};
     depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
     depth.depthTestEnable = depth.depthWriteEnable = VK_TRUE;
-    depth.depthCompareOp = VK_COMPARE_OP_LESS;
+    depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
     VkPipelineInputAssemblyStateCreateInfo assembly{};
     assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
     assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
@@ -115,7 +112,7 @@ void Renderer::ensure_pipeline() {
 
     VkPipelineRenderingCreateInfo rendering{};
     rendering.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
-    rendering.depthAttachmentFormat = k_depth_format;
+    rendering.depthAttachmentFormat = m_depth_format;
     rendering.colorAttachmentCount = 1;
     rendering.pColorAttachmentFormats = &format;
     VkGraphicsPipelineCreateInfo info{};

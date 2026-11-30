@@ -93,3 +93,11 @@ WASD porusza kamerą, spacja unosi ją, a lewy Ctrl obniża. Przytrzymaj prawy p
 ### HILL-03 — widok skoczni
 
 Uruchom `skoki_app`, aby zobaczyć fikcyjną skocznię K60 z kamerą ustawioną z boku i z góry. Aby wczytać inny profil, podaj ścieżkę do JSON jako pierwszy argument, np. `skoki_app data/hills/training_hill.json` z katalogu projektu. Zmiana profilu wymaga ponownego uruchomienia aplikacji. Ostatni odcinek między węzłami najazdu wyznacza stół progu. Dla najazdu opisanego tylko dwoma węzłami próg zajmuje ostatni krok siatki.
+
+### HILL-05 — oznaczenia i kamery
+
+Aplikacja startuje z kamery bocznej. **C** przełącza ją na kamerę swobodną i z powrotem. Czerwony pas z tablicą **K** i niebieski z tablicą **HS** odpowiadają odległościom z kalibracji profilu. Krótkie kreski oznaczają kolejne 5 m. Ostatnia czerwona linia na wybiegu to demonstracyjna *fall line*, umieszczona w 65% jego długości poziomej. Belki są ustawione według odległości po łuku najazdu.
+
+Domyślne ziarno otoczenia to `2027`. Aby zmienić rozmieszczenie i wysokość drzew, ustaw zmienną środowiskową `SKI_SCENE_SEED` na liczbę całkowitą z zakresu 0–4294967295.
+
+![Widok skoczni K60 z kamery bocznej, ziarno 2027](docs/images/hill-05.png)
