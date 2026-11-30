@@ -1,25 +1,28 @@
 # Backlog Produkcyjny — Skoki narciarskie 2026/2027
 
-Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).pdf](01_Skoki_narciarskie_Dokumentacja_projektu%20(2).pdf) oraz [02_Skoki_narciarskie_Roadmap.pdf](02_Skoki_narciarskie_Roadmap.pdf) (wersja 1.0, 29.11.2026).  
+Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).pdf](01_Skoki_narciarskie_Dokumentacja_projektu%20(2).pdf) oraz [02_Skoki_narciarskie_Roadmap.pdf](02_Skoki_narciarskie_Roadmap.pdf) (wydanie bazowe 1.0 z 29.11.2026, aktualizacja planu 1.1 z 30.11.2026).
 **Zasada pracy:** jedno zadanie = mały commit + test + dowód ukończenia (log, zrzut ekranu lub wynik CLI). Nie rozpoczynaj zadania z niespełnioną zależnością.
 
 ---
 
 ## Przegląd Epików i Kamieni Milowych
 
+**Rewizja planu 1.1.** Karty poniżej należą do epiku wskazanego przez nagłówek. Pole celu opisuje potrzebę gracza lub systemu, zakres łączy wymagania funkcjonalne i techniczne. S/M/L to złożoność względna (jedna granica modułu / integracja / praca wielosystemowa). DoD każdej nowej karty wymaga spełnienia kryterium akceptacji, przejścia wskazanego testu i dołączenia wyniku do commitu. Szczegółowe kontrakty są na s. 16–22 dokumentu 01, harmonogram i przypadki T01–T34 od s. 16 dokumentu 02.
+
+
 | Kamień milowy | Epik / Etap | Priorytet | Szacunek (1 os.) | Główne wyjście |
 | :--- | :--- | :--- | :--- | :--- |
 | **Fundament** | E0–1: Środowisko i pierwsza klatka | P0 | 2–4 tyg. | Czysty build Win/Linux, stabilny Vulkan 1.3, testy `ski_sim` bez GPU |
-| **Fundament** | E2: Generator skoczni | P0 | 4–7 tyg. *(z E3)* | Profil 2D/3D, kolizje i pomiar z jednego źródła |
+| **Fundament** | E2: Generator skoczni | P0 | 5–9 tyg. *(z E3)* | Profil 2D/3D, kolizje i pomiar z jednego źródła |
 | **Fundament** | E3: Pierwszy grywalny skok | P0 | *(razem z E2)* | Powtarzalny skok 120 Hz od belki do wybiegu + kalibracja |
-| **MVP** | E4: Punktacja, pogoda i jury | P0 | 3–5 tyg. *(z E5)* | `ScoringEngine`, `WindField`, `GateService`, `StartController` w CLI |
+| **MVP** | E4: Punktacja, pogoda i jury | P0 | 4–7 tyg. *(z E5)* | `ScoringEngine`, `WindField`, `GateService`, `StartController` w CLI |
 | **MVP** | E5: HUD i MVP | P0 | *(razem z E4)* | Renderer 2D, menu, HUD, dźwięk, testy na 5 graczach |
-| **Vertical Slice** | E6–7: Konkurs indywidualny, AI i replay | P0 | 3–5 tyg. | Pełny weekend zawodów z botami headless i odtwarzaczem replay |
-| **Wersja 1.0** | E8: Duety, drużyny, KO i High Five | P1 | 4–7 tyg. *(z E9)* | Strategie formatów drużynowych, par KO, grup, MŚ/lotów |
+| **Vertical Slice** | E6–7: Konkurs indywidualny, AI i replay | P0 | 4–7 tyg. | Pełny weekend zawodów z botami headless i odtwarzaczem replay |
+| **Wersja 1.0** | E8: Duety, drużyny, KO i High Five | P1 | 5–9 tyg. *(z E9)* | Strategie formatów drużynowych, par KO, grup, MŚ/lotów |
 | **Wersja 1.0** | E9: Puchary, rankingi i limity | P1 | *(razem z E8)* | `RankingLedger`, `QuotaService`, WRL/CRL/ICRL, kalendarz 2026/27 |
-| **Wersja 1.0** | E10: Kariera i trwały zapis | P1 | 5–9 tyg. *(z E11)* | SQLite z migracjami, tryby kariery skoczka, trenera i obserwatora |
+| **Wersja 1.0** | E10: Kariera i trwały zapis | P1 | 10–18 tyg. *(z E11)* | SQLite z migracjami, tryby kariery skoczka, trenera i obserwatora |
 | **Wersja 1.0** | E11: Edytor, skocznie i oprawa | P1 | *(razem z E10)* | `Hill Editor`, biblioteka obiektów, art kit low-poly, mody, LOD |
-| **Wersja 1.0** | E12: Audyt zgodności FIS 2026/27 | P1 | 3–6 tyg. *(z E13)* | Weryfikacja z min. 10 oficjalnymi protokołami FIS |
+| **Wersja 1.0** | E12: Audyt zgodności FIS 2026/27 | P1 | 4–8 tyg. *(z E13)* | Weryfikacja z min. 10 oficjalnymi protokołami FIS |
 | **Wersja 1.0** | E13: QA, optymalizacja i publikacja | P1 | *(razem z E12)* | 1000 konkursów headless, ASan/UBSan, 60 FPS @ 1080p, paczki Win/Linux |
 | **Po premierze** | E14: Funkcje sieciowe i warsztat | P2 | Osobny projekt | Serwer autorytatywny, ligi online, warsztat modów |
 
@@ -58,6 +61,17 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **DoD:** Swobodny lot kamerą po scenie z sześcianem; 10 minut stabilnej pracy w Debug z validation layers.
   - **Weryfikacja (30.11.2026):** Linux Debug, RADV Renoir. Automatyczne wejście W/S przez 600 s, 36 022 klatki, aktywna warstwa Khronos bez błędów walidacji. Testy jednostkowe sprawdzają ruch po przekątnej i obrót myszą.
 
+- [ ] **VK-06 — Bufor oznaczeń 3D** `P0` · *Zależy od: VK-05* · *Złożoność: M*
+  - **Cel:** Aktualizować kilka pasów w klatce bez ponownego uploadu skoczni.
+  - **Zakres:** Wydziel mały bufor VMA na slot klatki. Zachowaj depth test, ograniczony bias i zasłanianie przez obiekty.
+  - **DoD / akceptacja:** Zmiana jednego pasa pozostawia bufory terenu i liczbę jego uploadów bez zmian.
+  - **Testy:** Capture Vulkan z dwiema klatkami w locie, resize i teardown.
+- [ ] **VK-07 — Instancje i wspólne materiały** `P1` · *Zależy od: VK-05* · *Złożoność: M*
+  - **Cel:** Rysować wiele kopii jednego drzewa lub sektora widowni.
+  - **Zakres:** Pula transformacji i wariantów materiału, wspólna siatka, batching i atlas. Zasoby instancji zwalniane po fence.
+  - **DoD / akceptacja:** Liczba wywołań zależy od partii i materiałów, a nie od liczby kibiców.
+  - **Testy:** Porównanie 1 i 1000 instancji, przeładowanie sceny pod walidacją VMA.
+
 ---
 
 ## E2: Generator skoczni (P0)
@@ -88,6 +102,28 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **HILL-06 — Pierwsza realna skocznia referencyjna (Zakopane)** `P0` · *Zależy od: HILL-04, HILL-05*
   - **Zakres:** Wprowadzenie profilu Wielkiej Krokwi (K125 / HS140) na bazie dokumentacji homologacyjnej lub jawne oznaczenie profilu jako przybliżony przy braku pełnych danych.
   - **DoD:** Raport różnic i źródeł; poprawne K/HS, belki i kąty względem danych źródłowych.
+  - **Rozszerzenie 1.1:** Pozyskaj także położenie sportowej fall line, zakres pomiaru i metadane pochodzenia. Przybliżenie oznacz w profilu.
+
+- [ ] **HILL-07 — Odwrotna mapa odległości** `P0` · *Zależy od: HILL-04* · *Złożoność: S*
+  - **Cel:** Wystawić jedną konwersję metrów sportowych na przekrój zeskoku.
+  - **Zakres:** Wynieś odwracanie kalibracji z markings w hill_scene.cpp. Zwracaj x, y, normalną, szerokość i status poza zakresem.
+  - **DoD / akceptacja:** Znaczniki K60/K30 trafiają w punkty z JSON. Brak kalibracji ma jawny status.
+  - **Testy:** Test punktów pomiarowych, interpolacji, końców zeskoku i celu na samym wybiegu.
+- [ ] **HILL-08 — Wspólna warstwa linii** `P0` · *Zależy od: HILL-07, HILL-05, VK-06* · *Złożoność: M*
+  - **Cel:** Użyć jednego opisu dla linii stałych i ruchomych.
+  - **Zakres:** HillLineManager przekazuje HillLineRenderer deskryptory metryczne z właścicielem, stylem, etykietą i widocznością. Przenieś K/HS i kreski co 5 m, zachowaj fall line wybiegu.
+  - **DoD / akceptacja:** Zmiana celu dotyka tylko jego geometrii. Nakładanie i cel poza zeskokiem mają jednoznaczną prezentację.
+  - **Testy:** Zrzuty obu kamer z przeszkodą, wspólną pozycją i celem poza zakresem, brak zmian w kolizji.
+- [ ] **HILL-09 — Profil otoczenia i rejestr prefabów** `P1` · *Zależy od: HILL-05* · *Złożoność: M*
+  - **Cel:** Opisać wygląd konkretnej skoczni niezależnie od jej rewizji sportowej.
+  - **Zakres:** Opcjonalna referencja JSON do EnvironmentProfile, walidacja hillId, wersji, jednostek, seedów i identyfikatorów rejestru. Domyślna scena obsługuje stare pliki.
+  - **DoD / akceptacja:** Zmiana wyłącznie wyglądu zachowuje ten sam pomiar i kategorię rekordu.
+  - **Testy:** Migracja K60/K30 bez pola oraz odrzucenie błędnej referencji.
+- [ ] **HILL-10 — Teren, strefy i wykluczenia** `P1` · *Zależy od: HILL-09* · *Złożoność: M*
+  - **Cel:** Rozmieścić roślinność i zabudowę poza korytarzem sportowym.
+  - **Zakres:** Generator wysokości i wielokątów z maską nachylenia, odległości, kamer i toru. Osobny strumień losowy na stabilne ID strefy.
+  - **DoD / akceptacja:** Stały seed i profil dają ten sam układ. Dodanie strefy nie przestawia innych.
+  - **Testy:** Hash zbioru instancji, test obrysu obiektów przy krawędziach, dwie kamery.
 
 ---
 
@@ -111,6 +147,7 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **PHYS-05 — Lądowanie, telemark, upadek i wybieg** `P0` · *Zależy od: PHYS-04*
   - **Zakres:** `swept collision` z profilem zeskoku i interpolacją czasu kontaktu; ocena prędkości normalnej, pochylenia i timingu telemarku (lądowanie telemarkiem, obunóż lub upadek); pomiar odległości z regulaminowym zaokrągleniem; hamowanie na wybiegu.
   - **DoD:** Brak przenikania przez zeskok przy dużych prędkościach; wykrycie linii upadku jako granicy oceny upadku.
+  - **Rozszerzenie 1.1:** Udostępnij fakt lądowania, upadku i przekroczenia zweryfikowanej fall line. Brak danych sportowych musi być widoczny dla walidatora rekordów.
 - [ ] **PHYS-06 — Sterowanie, kamery skoku i debug wykresy** `P0` · *Zależy od: PHYS-05, HILL-05*
   - **Zakres:** Mapowanie wejścia (Spacja: start/wybicie, mysz lub W/S: pochylenie, A/D: balans, przycisk: telemark), reset skoku, kamery (boczna, śledząca, z belki, TV), podstawowe animacje oraz okno Dear ImGui z wykresem `v`, wysokości, kąta natarcia i sił.
   - **DoD:** Gracz potrafi poprawić wynik po kilku próbach; 100 kolejnych skoków bez zawieszenia.
@@ -144,6 +181,17 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** 5 sędziów oceniających lot, lądowanie (po linii upadku) i wybieg z potrąceniami i połówkami punktów, odrzucenie najwyższej i najniższej noty; obsługa statusów `DSQ`, `DNS`, `DNF` (upadek nie wymusza DSQ).
   - **DoD:** Testy jednostkowe odrzucania skrajnych not, potrąceń za brak telemarku/upadek oraz statusów.
 
+- [ ] **RULE-07 — Migawka prognozy skoku** `P0` · *Zależy od: RULE-02, RULE-03, RULE-04, RULE-06* · *Złożoność: M*
+  - **Cel:** Oszacować styl i obie rekompensaty z informacji dostępnych w danym takcie.
+  - **Zakres:** Oddziel EstimationContext od JumpFacts. Pobierz aktualny pomiar wiatru, belkę serii, decyzje jury/trenera i wersję modelu stylu.
+  - **DoD / akceptacja:** Na belce, najeździe i w locie prognoza reaguje na nowe dane. Wyniki oficjalne pozostają identyczne.
+  - **Testy:** Zamrożenie zegara, różne przyszłe noty i próbki wiatru przy identycznym prefiksie zdarzeń.
+- [ ] **RULE-08 — RequiredDistanceSolver** `P0` · *Zależy od: RULE-07* · *Złożoność: M*
+  - **Cel:** Wyznaczyć pierwszy dopuszczalny pomiar spełniający porównanie punktowe.
+  - **Zakres:** Uruchamiaj ScoringEngine na kandydatach z siatki pomiarowej rulesetu i punktem odniesienia danej serii. Przy każdym kandydacie ponownie policz warunek 95% HS i remisy.
+  - **DoD / akceptacja:** Zwrócony pomiar spełnia warunek, żaden wcześniejszy go nie spełnia. Brak rozwiązania jest osobnym stanem.
+  - **Testy:** Niezależna tabela kandydatów dla zera, obu znaków wiatru, zmian belek i granic zaokrąglenia.
+
 ---
 
 ## E5: HUD i MVP (P0 — Kamień milowy MVP)
@@ -163,15 +211,22 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **UI-04 — HUD w trakcie lotu i po skoku** `P0` · *Zależy od: UI-03, RULE-06*
   - **Zakres:** W locie: prędkość, odległość do lidera, aktualny wiatr, stabilność/balans; po skoku: 5 not z wizualnym odrzuceniem skrajnych, punkty za odległość, belkę (+/−) i wiatr (+/−), suma, miejsce i status awansu.
   - **DoD:** Poprawne znaki `+`/`−` przy rekompensatach, pełna zgodność z `ScoreBreakdown`.
-- [ ] **UI-05 — `LineToBeatService`** `P0` · *Zależy od: UI-04, RULE-02*
+- [ ] **UI-05 — `LineToBeatService`** `P0` · *Zależy od: UI-04, RULE-02, RULE-08, HILL-08*
   - **Zakres:** Rozwiązanie nierówności sumy punktów względem aktualnego lidera przy prognozie stylu i kompensacji (z odjęciem 1. serii w finale), przeliczenie na oznaczenie profilu skoczni i obsługa skoków poza zakresem.
   - **DoD:** Linia „do prowadzenia” wyświetla się na zeskoku i jest oznaczona jako szacunek.
+  - **Rozszerzenie 1.1:** Akceptacja MVP na kontrolnym celu punktowym. Tryb treningu bez lidera ukrywa cel. Adapter tabeli live dostarcza COMP-07. Ten sam widok przyjmuje oba rodzaje prognozy, aktualną belkę, wiatr, kompensaty i punkty szacunkowe.
 - [ ] **UI-06 — Udźwiękowienie podstawowe (`miniaudio`)** `P0` · *Zależy od: PHYS-06, PLAT-01*
   - **Zakres:** Dźwięk najazdu, szum wiatru zależny od prędkości, dźwięk lądowania, sygnały świetlne startu.
   - **DoD:** Audio nie powoduje przycięć pętli 120 Hz ani błędów przy wielokrotnym restarcie skoku.
 - [ ] **GATE-MVP — MVP Release Gate (testy zewnętrzne)** `P0` · *Zależy od: UI-02, UI-04, UI-05, UI-06*
   - **Zakres:** Przygotowanie stabilnego builda + instrukcji sterowania; zebranie min. 5 testerów (każdy po min. 10 skoków) oraz ankiety (sterowanie, odczucie odległości, czytelność wyniku, trudność); usunięcie awarii i rozbieżności punktacji.
   - **DoD:** Zamknięte wszystkie błędy krytyczne z testów przed otwarciem E6–7.
+
+- [ ] **UI-07 — Style i widoczność celów** `P1` · *Zależy od: UI-05, HILL-08* · *Złożoność: M*
+  - **Cel:** Pozwolić rozróżnić współbieżne linie w różnych kamerach.
+  - **Zakres:** Osobne przełączniki, kolory, etykiety, grubość, alfa, wzory i priorytety. Zapamiętaj tryby TV, minimalny, realistyczny i wysoki kontrast.
+  - **DoD / akceptacja:** Ukrycie pasa nie zmienia prognozy. Cele na tej samej odległości zachowują obie etykiety.
+  - **Testy:** Restart ustawień, test zbliżenia, perspektywy zawodnika i kontrastu w obu sezonach.
 
 ---
 
@@ -192,6 +247,7 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **COMP-05 — Tabela live i log decyzji jury** `P0` · *Zależy od: COMP-04, UI-04*
   - **Zakres:** Widok tabeli wyników na żywo w trakcie konkursu oraz panel historii decyzji jury (zmiany belek, przerwy z przyczynami).
   - **DoD:** Ręczna weryfikacja spójności tabeli na 3 pełnych konkursach.
+  - **Rozszerzenie 1.1:** Wystaw widok klasyfikacji przed próbą, z rewizją i etapem grupy. COMP-07 i COMP-08 subskrybują zmiany bez uprawnień do zapisu wyników.
 - [ ] **AI-01 — Profile zawodników AI i skorelowana forma** `P0` · *Zależy od: COMP-01*
   - **Zakres:** Cechy 0–100 (najazd, wybicie, aerodynamika, balans, telemark, odporność na presję, stabilność, preferowany typ skoczni) oraz forma losowana z korelacją czasową (nie niezależnie co skok).
   - **DoD:** Zawodnicy o lepszych cechach i formie statystycznie wygrywają serie testowe.
@@ -204,9 +260,31 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **REPLAY-01 — Rejestr próbek powtórek** `P0` · *Zależy od: PHYS-01*
   - **Zakres:** Zapis próbek pozycji/trajektorii, stanu animacji, czasu i zdarzeń skoku (bez zakładania identyczności float między różnymi CPU).
   - **DoD:** Rozmiar bufora replay zoptymalizowany pod cały konkurs lub ostatnie skoki.
+  - **Rozszerzenie 1.1:** Oprócz próbek widoku zdefiniuj wersjonowany kanał wejść, seedów, zdarzeń jury i pogody dla prób rankingowych. Przydatność do odtworzenia weryfikuje P2-05.
 - [ ] **REPLAY-02 — Odtwarzacz replay w grze** `P0` · *Zależy od: REPLAY-01, UI-02*
   - **Zakres:** Odtwarzanie skoku po zakończeniu próby: pauza, przewijanie osi czasu, przełączanie kamer (TV, z belki, boczna, śledząca).
   - **DoD:** Odtworzenie dowolnego skoku z konkursu Vertical Slice z płynną interpolacją.
+
+- [ ] **COMP-06 — Macierz progów i wyjątków** `P0` · *Zależy od: RULE-01, COMP-03* · *Złożoność: S*
+  - **Cel:** Ustalić kiedy konkurencja daje podstawę do prognozy awansu.
+  - **Zakres:** Dla fazy, cyklu i płci powiąż limit, remis, wyjątek i podstawę przepisu z wersją Ruleset. Oznacz luki do audytu FIS-01.
+  - **DoD / akceptacja:** Aktywna konfiguracja wyznacza limit. Niezweryfikowana komórka zwraca niedostępność.
+  - **Testy:** Przykłady z protokołów kwalifikacji i drugiej serii plus zmieniony limit custom.
+- [ ] **COMP-07 — LeaderThresholdService i lider live** `P0` · *Zależy od: COMP-05, RULE-08, UI-05* · *Złożoność: M*
+  - **Cel:** Podłączyć UI-05 do bieżącego lidera rywalizacji.
+  - **Zakres:** Publikuj niemutowalny snapshot z rewizją, serią, stanem przed skokiem i sumą lidera. CompetitionTargetService wywołuje wspólny solver.
+  - **DoD / akceptacja:** Zmiana lidera lub anulowanie skoku odświeża TO BEAT. Bez lidera brak celu.
+  - **Testy:** Pierwsza i druga seria, remis, poprzednie punkty, cofnięcie decyzji jury.
+- [ ] **COMP-08 — QualificationThresholdService** `P0` · *Zależy od: COMP-06, COMP-07* · *Złożoność: M*
+  - **Cel:** Pokazać minimalną odległość dla bieżącego progu awansu.
+  - **Zakres:** Ustal ostatnie premiowane miejsce, wyjątki i gwarancję z polityki formatu. Przekaż warunek solverowi oraz czarny deskryptor i stan HUD.
+  - **DoD / akceptacja:** Próg prowizoryczny jest podpisany. Przy pustym progu brak pasa, przy pewnym awansie pojawia się komunikat.
+  - **Testy:** Zmiana progu w trakcie skoku, niepełna lista, remis na granicy i awans wyjątkowy.
+- [ ] **REPLAY-03 — Migawki celów na osi czasu** `P0` · *Zależy od: REPLAY-01, REPLAY-02, COMP-08* · *Złożoność: M*
+  - **Cel:** Odtwarzać historyczny obraz rywalizacji.
+  - **Zakres:** Zapisuj co zmianę takt, prognozę, stan klasyfikacji, pomiar wiatru, belki i wartości linii. Wersjonuj kanał i opcję ukrycia.
+  - **DoD / akceptacja:** Seek i zmiana kamery przywracają ten sam próg. Stara powtórka bez kanału ukrywa cele.
+  - **Testy:** Replay po zmianie lidera, wiatru i rulesetu oraz odczyt starszego pliku.
 
 ---
 
@@ -230,6 +308,18 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **FMT-06 — HUD dla formatów grupowych i turniejów** `P1` · *Zależy od: FMT-02, FMT-03, FMT-04, UI-04*
   - **Zakres:** Widok składów, grup, par KO, tabeli lucky losers, sumy drużyny, strefy awansu oraz klasyfikacji turniejów wielokonkursowych (suma not, np. TCS).
   - **DoD:** Czytelna prezentacja kolejności grup i stanu awansu dla każdego formatu.
+  - **Rozszerzenie 1.1:** Widok formatu wykorzystuje politykę progu FMT-07/08 po jej dostarczeniu. Tryb bez porównywalnej grupy pokazuje stan niedostępny.
+
+- [ ] **FMT-07 — Cele drużyn, mikstów i duetów** `P1` · *Zależy od: FMT-02, FMT-03, COMP-08* · *Złożoność: M*
+  - **Cel:** Porównywać sumy zespołów na równoważnym etapie.
+  - **Zakres:** Polityka grupy i rundy wybiera komplet porównywalnych skoków oraz liczbę awansujących. Przekazuje sumę drużyny do obu usług.
+  - **DoD / akceptacja:** Drużyna z dodatkowym ukończonym skokiem nie staje się automatycznie celem dla wcześniejszej grupy.
+  - **Testy:** Zamieniona kolejność, Super Team, mikst, remis i odwołana grupa.
+- [ ] **FMT-08 — Cele KO i lucky losers** `P1` · *Zależy od: FMT-04, COMP-08* · *Złożoność: M*
+  - **Cel:** Rozróżnić wynik pary i klasyfikację przegranych.
+  - **Zakres:** Strategia wskazuje źródło progu pary, dostępne miejsca i wyjątki. High Five i dalsze formaty deklarują obsługiwane fazy.
+  - **DoD / akceptacja:** Zmiana wyniku innej pary aktualizuje właściwy próg. Nieobsługiwany wariant zgłasza brak celu.
+  - **Testy:** Przegrana w parze z awansem, ostatni lucky loser i para bez wyniku.
 
 ---
 
@@ -241,9 +331,10 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **RANK-02 — Klasyfikacje PŚ, Puchar Narodów i Turnieje** `P1` · *Zależy od: RANK-01, FMT-06*
   - **Zakres:** PŚ generalny M/W, loty, U23 (weryfikacja rocznika), Puchar Narodów (indywidualne + drużynowe), klasyfikacje turniejowe (z sumy not, nie punktów PŚ) oraz tie-break sezonu właściwy dla cyklu.
   - **DoD:** Zgodność obliczeń z oficjalnymi zasadami punktacji PŚ i turniejów.
-- [ ] **RANK-03 — Niższe cykle i SGP** `P1` · *Zależy od: RANK-01*
+- [ ] **RANK-03 — Niższe cykle i SGP** `P1` · *Zależy od: RANK-01, COMP-08*
   - **Zakres:** COC M, ICOC W, FIS Cup M, SGP M/W z rozdzieleniem rankingów letnich i zimowych oraz obsługą grup narodowych tam, gdzie obowiązują.
   - **DoD:** Niezależne tabele i limity dla każdego cyklu i sezonu.
+  - **Rozszerzenie 1.1:** Uruchom polityki COMP-06/08 dla COC, ICOC, FIS Cup i SGP na przypiętych wydaniach. Brak zweryfikowanej komórki pozostawia cel niedostępny.
 - [ ] **RANK-04 — Rankingi kroczące (`WRL/CRL/ICRL`) i `QuotaService`** `P1` · *Zależy od: RANK-03*
   - **Zakres:** Kroczące okresy rankingowe (niezerowane na początku zimy), budowanie snapshotu limitów na granicy okresu, limity gospodarzy, weryfikacja indywidualnych uprawnień zawodnika (a nie tylko wolnego miejsca kadry), bonusy z niższej ligi i awanse FC→COC→WC.
   - **DoD:** Wynik pojedynczego konkursu nie zmienia limitów w środku okresu; testy na granicy okresów przechodzą.
@@ -253,6 +344,18 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **RANK-06 — Rekordy, statystyki i macierz kompletności** `P1` · *Zależy od: RANK-05*
   - **Zakres:** Rekordy skoczni, PB/SB, zwycięstwa, podia, medale, filtry historii (rok, cykl, płeć, kraj, obiekt) oraz wygenerowanie macierzy coverage (`seria × płeć × format × ranking × limit × źródło` ze statusami `VERIFIED/TODO/NOT APPLICABLE`).
   - **DoD:** Pełna macierz bez nieoznakowanych komórek.
+  - **Rozszerzenie 1.1:** Zdefiniuj wspólne filtry historii i statystyk. RANK-07 odpowiada za uznanie skoku, CAR-07 za trwałość, CAR-09 za prezentację. Kalendarz RANK-05 nie jest zależnością repozytorium lokalnego.
+
+- [ ] **RANK-07 — Kategorie i kwalifikowalność rekordu** `P1` · *Zależy od: RULE-06, PHYS-05* · *Złożoność: M*
+  - **Cel:** Jednoznacznie kwalifikować skok do LR, PB, kariery lub próby rankingowej.
+  - **Zakres:** HillRecordService ocenia wynik, upadek, tryb, pogodę, wersje fizyki/geometrii, mody i pomoce. Kategorie oddzielają trening od rywalizacji.
+  - **DoD / akceptacja:** Dwóch lokalnych graczy współdzieli LR, zachowując własne PB. Zwracany jest powód odmowy.
+  - **Testy:** Granica fall line, upadek, custom wind, niezgodne wersje, remis i dyskwalifikacja.
+- [ ] **RANK-08 — Kontrakt GlobalRecordProvider** `P1` · *Zależy od: RANK-07* · *Złożoność: S*
+  - **Cel:** Odblokować UI i pracę offline przed backendem.
+  - **Zakres:** Typowany wynik: potwierdzony, brak, cache z czasem, niedostępny, testowy. Test double wyłącznie w testach lub oznaczonym trybie deweloperskim.
+  - **DoD / akceptacja:** Pusta odpowiedź i brak sieci nigdy nie produkują fikcyjnego WR.
+  - **Testy:** Test kontraktu z pustą odpowiedzią, niezgodną kategorią i timeoutem.
 
 ---
 
@@ -277,6 +380,27 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Dashboard kariery, kalendarz, zakładki klasyfikacji i statystyk, karta skoczka, ekran podsumowania sezonu i przejście do nowego sezonu z zachowaniem historii.
   - **DoD:** Ręczne rozegranie krótkiego sezonu od otwarcia po podsumowanie końcowe.
 
+- [ ] **CAR-07 — LocalRecordRepository i historia SQLite** `P1` · *Zależy od: CAR-01, RANK-07* · *Złożoność: M*
+  - **Cel:** Zachować rekordy po restarcie.
+  - **Zakres:** Migracja indeksów kategorii i historii. W transakcji po oficjalnym zakończeniu skoku aktualizuj LR i PersonalBestService, deduplikuj jumpId.
+  - **DoD / akceptacja:** Restart zachowuje rekord i poprzedników. Powtórne przetworzenie skoku nie powiela powiadomienia.
+  - **Testy:** Stary zapis, dwóch graczy, awaria przed zatwierdzeniem i ponowienie.
+- [ ] **CAR-08 — Rekordy w zapisie kariery** `P1` · *Zależy od: CAR-07, CAR-02* · *Złożoność: S*
+  - **Cel:** Obsłużyć zawodników AI i gracza w izolacji saveId.
+  - **Zakres:** Osobny zakres rekordu kariery oraz eksport i odczyt z autosave. Oddziel dane realnej skoczni wraz z datą i źródłem.
+  - **DoD / akceptacja:** Wczytanie innej kariery nie modyfikuje bieżącego LR ani PB.
+  - **Testy:** Dwa zapisy, jeden skok AI i import nowej wersji geometrii.
+- [ ] **CAR-09 — Rekordy w menu, HUD i na śniegu** `P1` · *Zależy od: CAR-07, RANK-08, HILL-08, UI-07, RANK-06* · *Złożoność: M*
+  - **Cel:** Pokazać historię obiektu i informację o pobiciu rekordu.
+  - **Zakres:** Filtry skoczni, osoby i kategorii, linie LR/WR, opcjonalne PB i realny rekord. Reaguj na commit transakcji lub synchronizację.
+  - **DoD / akceptacja:** Menu, statystyki, HUD i pas mają zgodną rewizję. Brak globalnego dostawcy nie blokuje LR.
+  - **Testy:** Pobicie LR po poprawnym skoku, wyłączony PB, pusty cache i zbieg LR/WR.
+- [ ] **CAR-10 — Historyczne rekordy w replay** `P1` · *Zależy od: CAR-09, REPLAY-03, CAR-08* · *Złożoność: S*
+  - **Cel:** Zachować rekordy obowiązujące przed próbą.
+  - **Zakres:** Dołącz do kanału migawkę ID, kategorii, wartości i statusu LR/PB/WR/kariery. Odtwarzacz nie odpytuje bieżącego rankingu.
+  - **DoD / akceptacja:** Nowszy rekord lub gra offline nie przesuwają linii w starym replayu.
+  - **Testy:** Odtwórz po pobiciu LR, zmianie WR i odłączeniu sieci.
+
 ---
 
 ## E11: Edytor, skocznie i oprawa (P1)
@@ -293,9 +417,41 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **CONTENT-04 — Warianty sezonowe/oświetlenia i mod packi** `P1` · *Zależy od: CONTENT-03, VK-05*
   - **Zakres:** Wariant zimowy (śnieg), letni (igelit), nocny (jeden kierunkowy reflektor + oświetlenie, opcjonalny shadow pass, mgła, opady), kamery TV oraz pakiet modów z manifestem, wersją i walidatorem.
   - **DoD:** Poprawne przełączanie wariantów pogody i pory dnia wg konfiguracji eventu.
-- [ ] **CONTENT-05 — Optymalizacja renderera** `P1` · *Zależy od: CONTENT-03, CONTENT-04*
+- [ ] **CONTENT-05 — Optymalizacja renderera** `P1` · *Zależy od: CONTENT-03, CONTENT-04, VK-07*
   - **Zakres:** Instancing drzew i publiczności, frustum culling, prosty LOD, ograniczenie draw calls, usunięcie zbędnych efektów.
   - **DoD:** Spełniony cel 60 FPS @ 1080p na docelowej konfiguracji testowej.
+  - **Rozszerzenie 1.1:** Zmierz batching, distance culling, atlasy, zasoby VMA, cache geometrii oraz koszt cieni. Ładowanie asynchroniczne włączaj po pomiarze i teście bezpiecznego przekazania buforów.
+
+- [ ] **CONTENT-06 — Edytor stref i infrastruktury** `P1` · *Zależy od: CONTENT-01, HILL-10* · *Złożoność: M*
+  - **Cel:** Umożliwić autorowi poprawianie rozpoznawalnych cech obiektu.
+  - **Zakres:** W Hill Editor dodaj obrysy stref, parametry rozmieszczenia, ręczne landmarki, podgląd kamer i kolizji stref wykluczenia.
+  - **DoD / akceptacja:** Eksport i ponowny import profilu zachowują rozmieszczenie i ręczne wyjątki.
+  - **Testy:** Round trip, usunięty prefab, strefa na zeskoku i zasłonięta kamera.
+- [ ] **CONTENT-07 — DEM i lokalny układ skoczni** `P1` · *Zależy od: CONTENT-06, HILL-06* · *Złożoność: M*
+  - **Cel:** Osadzić stadion w udokumentowanym krajobrazie.
+  - **Zakres:** Importer offline DEM i wektorów przelicza CRS, metry, wysokości, obrót osi najazdu i próg. Manifest źródeł, licencji, dat i błędów pomiaru.
+  - **DoD / akceptacja:** Kontrolne punkty pokrywają się z pomiarem w uzgodnionej tolerancji. Braki opisane jako przybliżenie.
+  - **Testy:** Trzy punkty kontrolne, błędna oś/pion, brak rastra i test prawa do dystrybucji.
+- [ ] **CONTENT-08 — Publiczność i reakcje** `P1` · *Zależy od: CONTENT-03, CONTENT-06, VK-07, CAR-09* · *Złożoność: M*
+  - **Cel:** Ożywić trybuny zgodnie z typem zawodów.
+  - **Zakres:** CrowdSystem instancjonuje sylwetki, flagi i billboardy. Frekwencja zależy od sesji, reakcje i audio od skoku, zwycięstwa i rekordu.
+  - **DoD / akceptacja:** Trening ma pustą lub ograniczoną widownię, pojedyncze zdarzenie wyzwala jedną reakcję.
+  - **Testy:** Porównanie trening/finał oraz ponowione zdarzenie rekordu z CAR-09.
+- [ ] **CONTENT-09 — Pogoda, chorągiewki i światła stadionu** `P1` · *Zależy od: CONTENT-04, HILL-10, RULE-03* · *Złożoność: M*
+  - **Cel:** Zachować czytelność linii latem, zimą i po zmroku.
+  - **Zakres:** Materiały sezonowe, niebo, mgła, opady, światło słoneczne i reflektory. Chorągiewki próbkują lokalny WindField.
+  - **DoD / akceptacja:** Zmiana pory dnia lub jakości opadu pozostawia ten sam pomiar wiatru i wynik.
+  - **Testy:** Zima/lato, zachód/noc, wiatr z dwóch stron i powtórka zdarzenia pogodowego.
+- [ ] **CONTENT-10 — Presety i budżety sceny** `P1` · *Zależy od: CONTENT-05, CONTENT-08, CONTENT-09* · *Złożoność: M*
+  - **Cel:** Skalować scenę od Low do Ultra.
+  - **Zakres:** Ustaw gęstość widowni i roślin, LOD terenu, zasięg, billboardy, pogodę, cienie i światła. Cache z wersją profilu i generatora.
+  - **DoD / akceptacja:** Zmiana presetu zachowuje skoczka, wynik i rozkład bazowych instancji. Culling odrzuca niewidoczne partie.
+  - **Testy:** Profil CPU/GPU i VMA dla czterech presetów, przełączenie widoku oraz usunięcie skoczni.
+- [ ] **CONTENT-11 — Otoczenie referencyjne Wielkiej Krokwi** `P1` · *Zależy od: CONTENT-07, CONTENT-09, HILL-06* · *Złożoność: M*
+  - **Cel:** Sprawdzić rozpoznawalność lokalizacji w skali gry.
+  - **Zakres:** Złóż teren, widok gór, układ trybun, wieżę i otoczenie z profilu Zakopanego. Odnotuj źródła, wersję i przybliżenia. Ten sam pakiet przyjmie następne lokalizacje.
+  - **DoD / akceptacja:** Autor porównuje widoki z trzech punktów referencyjnych i publikuje różnice. Sportowe K, HS i pomiar zachowują wartości testowe.
+  - **Testy:** Zima i lato, noc, widok boczny, perspektywa zawodnika oraz kontrola manifestu danych.
 
 ---
 
@@ -327,12 +483,23 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [ ] **QA-04 — Testy użytkowników końcowych** `P1` · *Zależy od: QA-03, CAR-06*
   - **Zakres:** Sesje testowe w 3 profilach: gracz początkujący, fan skoków narciarskich, gracz na kontrolerze; zbieranie zgłoszeń z seedem, eventem i numerem builda.
   - **DoD:** Zamknięte wszystkie otwarte błędy P0 i blokery użyteczności.
-- [ ] **REL-01 — Paczki wydawnicze Windows i Linux** `P1` · *Zależy od: QA-02, QA-04*
+- [ ] **REL-01 — Paczki wydawnicze Windows i Linux** `P1` · *Zależy od: QA-02, QA-04, QA-05, QA-06*
   - **Zakres:** Build Release, instalatory/archiwa dla Windows i Linux, pliki licencji i źródeł, instrukcja sterowania, opcja resetu ustawień i mechanizm raportowania błędów.
   - **DoD:** Poprawna instalacja i uruchomienie na czystym systemie (Windows i Linux).
 - [ ] **REL-02 — Materiały sklepowe i publikacja** `P1` · *Zależy od: REL-01*
   - **Zakres:** Wersja Demo / Early Access lub 1.0, changelog, strona sklepu i legalne materiały promocyjne, jawne oznaczenie brakujących/customowych funkcji; ewentualna integracja Steam dopiero na stabilnym buildzie.
   - **DoD:** Spełniony cały **Release Gate** (zero P0, zweryfikowane formaty, lista licencji, stabilny zapis, test GPU).
+
+- [ ] **QA-05 — Macierz predykcji sportowej** `P1` · *Zależy od: FIS-03, COMP-08, FMT-07, FMT-08, RANK-03* · *Złożoność: M*
+  - **Cel:** Potwierdzić minimalność progów na danych niezależnych od kodu.
+  - **Zakres:** Scenariusze T01–T18 z dodatku do roadmapy, w tym cykle niższe i letnie. Porównaj prognozę i nienaruszony wynik oficjalny.
+  - **DoD / akceptacja:** Każda wspierana komórka ma źródło, oczekiwany wynik i raport Windows/Linux.
+  - **Testy:** Ręczne rachunki i protokoły referencyjne z akceptacją drugiego czytelnika.
+- [ ] **QA-06 — Regresja obrazu, zapisu i wydajności** `P1` · *Zależy od: CAR-10, CONTENT-10, CONTENT-11, QA-03* · *Złożoność: M*
+  - **Cel:** Zamknąć kryteria T19–T34 bez zależności od produkcyjnego serwera.
+  - **Zakres:** Zestaw deterministycznych scen, zapisów i replayów, dostawca testowy oraz ślady CPU/GPU. Windows i Linux.
+  - **DoD / akceptacja:** Raport porównuje wyniki, bufor klatki, zasoby i czasy na konfiguracji referencyjnej i słabszej.
+  - **Testy:** Kalibracja poza zakresem, brak sieci, wykluczenia, pogoda, gęsta widownia i przełączenie presetów.
 
 ---
 
@@ -340,7 +507,24 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 
 - [ ] **P2-01 — Architektura serwera autorytatywnego i determinizmu sieciowego** `P2` · *Zależy od: REL-01*
 - [ ] **P2-02 — Multiplayer, ligi online, globalne rankingi i anti-cheat** `P2` · *Zależy od: P2-01*
+  - **Rozszerzenie 1.1:** Ranking realizowany przez P2-04–06. Zamknięcie zakresu rankingu wymaga ich odbioru; ligi i multiplayer zachowują odrębny zakres.
 - [ ] **P2-03 — Warsztat modów i paczki kolejnych sezonów** `P2` · *Zależy od: REL-02, CONTENT-04*
+
+- [ ] **P2-04 — API rankingu rekordów** `P2` · *Zależy od: P2-01, RANK-08, CAR-07* · *Złożoność: M*
+  - **Cel:** Udostępnić produkcyjnego dostawcę WR w ramach P2-02.
+  - **Zakres:** Uwierzytelniony zapis próby z idempotency key, odczyt listy i rekordu kategorii, kolejka weryfikacji.
+  - **DoD / akceptacja:** Nowa próba pozostaje oczekująca do werdyktu. Ponowienie nie duplikuje wpisu.
+  - **Testy:** Testy kontraktu, autoryzacji, błędów sieci i separacji kategorii.
+- [ ] **P2-05 — Serwerowa weryfikacja skoku** `P2` · *Zależy od: P2-04, REPLAY-01, RANK-07* · *Złożoność: L*
+  - **Cel:** Publikować wyłącznie zweryfikowane rekordy.
+  - **Zakres:** Waliduj metadane i odtwórz próbę na przypiętej wersji symulacji z wejść i warunków. Próbki obrazu służą do inspekcji. Kwarantanna rozbieżności i log decyzji.
+  - **DoD / akceptacja:** Klient nie zatwierdza własnego rekordu. Serwer odrzuca niezgodną geometrię, fizykę i mody.
+  - **Testy:** Powtórzenie zgłoszenia, zmieniony dystans, brak danych i poprawna próba kontrolna.
+- [ ] **P2-06 — Synchronizacja WR i cache** `P2` · *Zależy od: P2-05, CAR-09, CAR-10* · *Złożoność: M*
+  - **Cel:** Udostępnić zweryfikowane złote linie po synchronizacji.
+  - **Zakres:** Ostatni potwierdzony wynik z czasem pobrania, kolejka retry z backoff, unieważnienie cache po zmianie kategorii.
+  - **DoD / akceptacja:** Offline wyświetla oznaczony ostatni odczyt lub brak danych. Nowe WR trafia do przyszłych migawek.
+  - **Testy:** Offline, stary cache, utrata połączenia podczas wysyłki i odtworzenie dawnej powtórki.
 
 ---
 
