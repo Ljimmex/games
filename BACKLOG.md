@@ -67,11 +67,12 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **DoD / akceptacja:** Zmiana jednego pasa pozostawia bufory terenu i liczbę jego uploadów bez zmian.
   - **Testy:** Capture Vulkan z dwiema klatkami w locie, resize i teardown.
   - **Weryfikacja (30.11.2026):** Windows Debug, Radeon RX 6950 XT. W 120 klatkach z edycją jednego pasa teren wysłano raz. Po wypełnieniu obu slotów aktualizowano po jednym pasie na klatkę. W RenderDoc klatki 30 i 65 użyły różnych buforów pasów oraz tych samych buforów wierzchołków i indeksów terenu. 100 cykli resize/minimize bez błędów walidacji, 0 alokacji VMA po zamknięciu.
-- [ ] **VK-07 — Instancje i wspólne materiały** `P1` · *Zależy od: VK-05* · *Złożoność: M*
+- [x] **VK-07 — Instancje i wspólne materiały** `P1` · *Zależy od: VK-05* · *Złożoność: M*
   - **Cel:** Rysować wiele kopii jednego drzewa lub sektora widowni.
   - **Zakres:** Pula transformacji i wariantów materiału, wspólna siatka, batching i atlas. Zasoby instancji zwalniane po fence.
   - **DoD / akceptacja:** Liczba wywołań zależy od partii i materiałów, a nie od liczby kibiców.
   - **Testy:** Porównanie 1 i 1000 instancji, przeładowanie sceny pod walidacją VMA.
+  - **Weryfikacja (30.11.2026):** RenderDoc potwierdził w obu wariantach 22 wywołania rysowania całej sceny K60, w tym jedno dla drzew z jednym materiałem (1 lub 1000 instancji). Przeładowanie K30 → K60 na tym samym urządzeniu i 120 klatek ze zmianami liczebności 0/1/1000 przeszły bez błędów walidacji. Po zwolnieniu każdej sceny VMA raportował 0 aktywnych alokacji.
 
 ---
 

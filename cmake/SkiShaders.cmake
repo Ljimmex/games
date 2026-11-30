@@ -37,6 +37,8 @@ file(MAKE_DIRECTORY "${SKI_SHADER_INCLUDE_DIR}")
 set(SKI_SHADER_SOURCES
     "${CMAKE_SOURCE_DIR}/engine/render/shaders/hill.vert"
     "${CMAKE_SOURCE_DIR}/engine/render/shaders/hill.frag"
+    "${CMAKE_SOURCE_DIR}/engine/render/shaders/instance.vert"
+    "${CMAKE_SOURCE_DIR}/engine/render/shaders/instance.frag"
 )
 
 set(ski_shader_headers "")

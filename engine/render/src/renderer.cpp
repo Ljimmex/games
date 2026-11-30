@@ -220,6 +220,18 @@ void Renderer::update_marking(std::size_t index, sim::hill::MeshData mesh) {
     m_strip_revisions[index] = revision;
 }
 
+void Renderer::set_instances(std::size_t batch, std::vector<Instance> instances) {
+    if (batch >= m_scene.instance_batches.size())
+        throw std::out_of_range("Instance batch index is out of range");
+    if (!instances.empty() && m_scene.instance_batches[batch].mesh.indices.empty())
+        throw std::invalid_argument("Instanced batch has no indices");
+    for (const auto& instance : instances)
+        if (instance.material >= m_scene.materials.size())
+            throw std::out_of_range("Instance material index is out of range");
+    m_scene.instance_batches[batch].instances = std::move(instances);
+    ++m_instance_revision;
+}
+
 bool Renderer::recreate_swapchain(VkExtent2D window_extent) {
     wait_idle();
 
@@ -343,6 +355,18 @@ void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
             vkCmdDrawIndexed(cmd, draw.index_count, 1, draw.first_index, draw.vertex_offset, 0);
     }
 
+    if (frame.instances.handle != VK_NULL_HANDLE) {
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_instance_pipeline);
+        vkCmdBindVertexBuffers(cmd, 1, 1, &frame.instances.handle, &offset);
+        for (const auto& draw : frame.instance_draws) {
+            const auto& mesh = m_instance_meshes[draw.batch];
+            vkCmdBindVertexBuffers(cmd, 0, 1, &mesh.vertices.handle, &offset);
+            vkCmdBindIndexBuffer(cmd, mesh.indices.handle, 0, VK_INDEX_TYPE_UINT32);
+            vkCmdDrawIndexed(cmd, mesh.index_count, draw.instance_count, 0, 0,
+                             draw.first_instance);
+        }
+    }
+
     vkCmdEndRendering(cmd);
 
     // Hand the image over to the presentation engine.
@@ -383,8 +407,12 @@ bool Renderer::draw_frame(VkExtent2D window_extent, const ClearColor& color) {
     if (waited != VK_SUCCESS) throw std::runtime_error(vk_error("vkWaitForFences", waited));
     m_retire.flush(slot);
     update_markings(frame);
+    update_instances(frame);
     m_last_draw_calls = (m_mesh.index_count > 0 ? 1u : 0u) +
-                        static_cast<uint32_t>(frame.marking_draws.size());
+                        static_cast<uint32_t>(frame.marking_draws.size() + frame.instance_draws.size());
+    m_last_instance_count = 0;
+    for (const auto& draw : frame.instance_draws) m_last_instance_count += draw.instance_count;
+
     uint32_t image_index = 0;
     const VkResult acquire = vkAcquireNextImageKHR(
         m_device, m_swapchain->handle(), UINT64_MAX,

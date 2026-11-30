@@ -105,6 +105,106 @@ void Renderer::destroy_render_mesh(RenderMesh& mesh) noexcept {
     mesh.index_count = 0;
 }
 
+void Renderer::create_material_atlas() {
+    constexpr std::array<std::uint8_t, 16> pixels{
+        255, 255, 255, 255,
+        235, 245, 255, 255,
+        255, 245, 225, 255,
+        230, 255, 235, 255,
+    };
+    VkImageCreateInfo image{};
+    image.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    image.imageType = VK_IMAGE_TYPE_2D;
+    image.format = VK_FORMAT_R8G8B8A8_UNORM;
+    image.extent = {2, 2, 1};
+    image.mipLevels = image.arrayLayers = 1;
+    image.samples = VK_SAMPLE_COUNT_1_BIT;
+    image.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    image.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    VmaAllocationCreateInfo allocation{};
+    allocation.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+    check(vmaCreateImage(m_allocator, &image, &allocation, &m_material_atlas,
+                         &m_material_atlas_memory, nullptr), "create material atlas");
+
+    Buffer staging = create_buffer(pixels.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true);
+    try {
+        check(vmaCopyMemoryToAllocation(m_allocator, pixels.data(), staging.memory, 0, pixels.size()),
+              "stage material atlas");
+        const auto cmd = m_frames.front().command_buffer;
+        VkCommandBufferBeginInfo begin{};
+        begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+        begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        check(vkResetCommandPool(m_device, m_frames.front().command_pool, 0), "reset upload pool");
+        check(vkBeginCommandBuffer(cmd, &begin), "begin atlas upload");
+
+        VkImageMemoryBarrier to_transfer{};
+        to_transfer.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        to_transfer.srcAccessMask = 0;
+        to_transfer.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        to_transfer.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        to_transfer.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        to_transfer.srcQueueFamilyIndex = to_transfer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        to_transfer.image = m_material_atlas;
+        to_transfer.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             0, 0, nullptr, 0, nullptr, 1, &to_transfer);
+        VkBufferImageCopy copy{};
+        copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        copy.imageExtent = {2, 2, 1};
+        vkCmdCopyBufferToImage(cmd, staging.handle, m_material_atlas,
+                               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+        VkImageMemoryBarrier to_sample = to_transfer;
+        to_sample.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        to_sample.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        to_sample.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        to_sample.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                             0, 0, nullptr, 0, nullptr, 1, &to_sample);
+        check(vkEndCommandBuffer(cmd), "end atlas upload");
+        VkSubmitInfo submit{};
+        submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+        submit.commandBufferCount = 1;
+        submit.pCommandBuffers = &cmd;
+        check(vkQueueSubmit(m_graphics_queue, 1, &submit, VK_NULL_HANDLE), "submit atlas upload");
+        check(vkQueueWaitIdle(m_graphics_queue), "wait for atlas upload");
+    } catch (...) {
+        destroy_buffer(staging);
+        throw;
+    }
+    destroy_buffer(staging);
+
+    VkImageViewCreateInfo view{};
+    view.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    view.image = m_material_atlas;
+    view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    view.format = image.format;
+    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    check(vkCreateImageView(m_device, &view, nullptr, &m_material_atlas_view),
+          "create material atlas view");
+
+    VkSamplerCreateInfo sampler{};
+    sampler.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    sampler.magFilter = sampler.minFilter = VK_FILTER_NEAREST;
+    sampler.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    sampler.addressModeU = sampler.addressModeV = sampler.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    sampler.minLod = sampler.maxLod = 0.f;
+    check(vkCreateSampler(m_device, &sampler, nullptr, &m_material_sampler),
+          "create material sampler");
+}
+
+void Renderer::destroy_material_atlas() noexcept {
+    if (m_material_sampler != VK_NULL_HANDLE) vkDestroySampler(m_device, m_material_sampler, nullptr);
+    if (m_material_atlas_view != VK_NULL_HANDLE)
+        vkDestroyImageView(m_device, m_material_atlas_view, nullptr);
+    if (m_material_atlas != VK_NULL_HANDLE)
+        vmaDestroyImage(m_allocator, m_material_atlas, m_material_atlas_memory);
+    m_material_sampler = VK_NULL_HANDLE;
+    m_material_atlas_view = VK_NULL_HANDLE;
+    m_material_atlas = VK_NULL_HANDLE;
+    m_material_atlas_memory = nullptr;
+}
+
 void Renderer::create_mesh_resources() {
     VkFormatProperties depth_support{};
     vkGetPhysicalDeviceFormatProperties(m_gpu, VK_FORMAT_D32_SFLOAT, &depth_support);
@@ -123,21 +223,35 @@ void Renderer::create_mesh_resources() {
         set_name(VK_OBJECT_TYPE_BUFFER, reinterpret_cast<uint64_t>(m_mesh.vertices.handle), "terrain.vertices");
         set_name(VK_OBJECT_TYPE_BUFFER, reinterpret_cast<uint64_t>(m_mesh.indices.handle), "terrain.indices");
     }
-    VkDescriptorSetLayoutBinding binding{0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1,
-                                         VK_SHADER_STAGE_VERTEX_BIT, nullptr};
+    m_instance_meshes.reserve(m_scene.instance_batches.size());
+    for (const auto& batch : m_scene.instance_batches)
+        m_instance_meshes.push_back(create_render_mesh(batch.mesh));
+    create_material_atlas();
+
+    const std::array<VkDescriptorSetLayoutBinding, 2> bindings{
+        VkDescriptorSetLayoutBinding{0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1,
+                                     VK_SHADER_STAGE_VERTEX_BIT, nullptr},
+        VkDescriptorSetLayoutBinding{1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+                                     VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+    };
     VkDescriptorSetLayoutCreateInfo layout{};
     layout.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    layout.bindingCount = 1;
-    layout.pBindings = &binding;
-    check(vkCreateDescriptorSetLayout(m_device, &layout, nullptr, &m_set_layout), "create mesh set layout");
+    layout.bindingCount = static_cast<std::uint32_t>(bindings.size());
+    layout.pBindings = bindings.data();
+    check(vkCreateDescriptorSetLayout(m_device, &layout, nullptr, &m_set_layout),
+          "create mesh set layout");
 
-    VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, k_frames_in_flight};
+    const std::array<VkDescriptorPoolSize, 2> sizes{
+        VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, k_frames_in_flight},
+        VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, k_frames_in_flight},
+    };
     VkDescriptorPoolCreateInfo pool{};
     pool.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     pool.maxSets = k_frames_in_flight;
-    pool.poolSizeCount = 1;
-    pool.pPoolSizes = &size;
-    check(vkCreateDescriptorPool(m_device, &pool, nullptr, &m_descriptor_pool), "create mesh descriptor pool");
+    pool.poolSizeCount = static_cast<std::uint32_t>(sizes.size());
+    pool.pPoolSizes = sizes.data();
+    check(vkCreateDescriptorPool(m_device, &pool, nullptr, &m_descriptor_pool),
+          "create mesh descriptor pool");
     for (auto& frame : m_frames) {
         frame.uniform = create_buffer(sizeof(glm::mat4), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true);
         VkDescriptorSetAllocateInfo set{};
@@ -146,14 +260,23 @@ void Renderer::create_mesh_resources() {
         set.descriptorSetCount = 1;
         set.pSetLayouts = &m_set_layout;
         check(vkAllocateDescriptorSets(m_device, &set, &frame.descriptor), "allocate mesh descriptor");
-        VkDescriptorBufferInfo buffer{frame.uniform.handle, 0, sizeof(glm::mat4)};
-        VkWriteDescriptorSet write{};
-        write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        write.dstSet = frame.descriptor;
-        write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        write.descriptorCount = 1;
-        write.pBufferInfo = &buffer;
-        vkUpdateDescriptorSets(m_device, 1, &write, 0, nullptr);
+        const VkDescriptorBufferInfo buffer{frame.uniform.handle, 0, sizeof(glm::mat4)};
+        const VkDescriptorImageInfo atlas{m_material_sampler, m_material_atlas_view,
+                                         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        VkWriteDescriptorSet uniform_write{};
+        uniform_write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        uniform_write.dstSet = frame.descriptor;
+        uniform_write.dstBinding = 0;
+        uniform_write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        uniform_write.descriptorCount = 1;
+        uniform_write.pBufferInfo = &buffer;
+        VkWriteDescriptorSet atlas_write = uniform_write;
+        atlas_write.dstBinding = 1;
+        atlas_write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        atlas_write.pBufferInfo = nullptr;
+        atlas_write.pImageInfo = &atlas;
+        const std::array writes{uniform_write, atlas_write};
+        vkUpdateDescriptorSets(m_device, static_cast<std::uint32_t>(writes.size()), writes.data(), 0, nullptr);
     }
 }
 
@@ -195,14 +318,18 @@ void Renderer::destroy_mesh_resources() noexcept {
     if (m_descriptor_pool != VK_NULL_HANDLE) vkDestroyDescriptorPool(m_device, m_descriptor_pool, nullptr);
     if (m_set_layout != VK_NULL_HANDLE)
         vkDestroyDescriptorSetLayout(m_device, m_set_layout, nullptr);
+    destroy_material_atlas();
     for (auto& frame : m_frames) {
+        destroy_buffer(frame.instances);
         destroy_buffer(frame.markings);
         destroy_buffer(frame.uniform);
     }
+    for (auto& mesh : m_instance_meshes) destroy_render_mesh(mesh);
+    m_instance_meshes.clear();
     destroy_render_mesh(m_mesh);
     VmaTotalStatistics stats{};
     vmaCalculateStatistics(m_allocator, &stats);
-    std::clog << "[VMA] live allocations at shutdown=" << stats.total.statistics.allocationCount << '\n';
+    std::cout << "[VMA] live allocations at shutdown=" << stats.total.statistics.allocationCount << '\n';
     vmaDestroyAllocator(m_allocator);
     m_allocator = nullptr;
 }
@@ -278,6 +405,42 @@ void Renderer::update_markings(Frame& frame) {
         frame.marking_index_offset = vertex_bytes;
     }
     frame.marking_revision = m_marking_revision;
+}
+
+void Renderer::update_instances(Frame& frame) {
+    if (frame.instance_revision == m_instance_revision) return;
+
+    auto draws = plan_instance_draws(m_scene);
+    std::vector<GpuInstance> gpu_instances;
+    for (const auto& draw : draws) {
+        const auto& batch = m_scene.instance_batches[draw.batch];
+        if (gpu_instances.size() != draw.first_instance)
+            throw std::logic_error("Instance draw plan is not contiguous");
+        for (const auto& instance : batch.instances) {
+            if (instance.material != draw.material) continue;
+            const auto& material = m_scene.materials[instance.material];
+            gpu_instances.push_back({instance.transform, material.tint, material.atlas_rect});
+        }
+    }
+
+    if (gpu_instances.empty()) {
+        destroy_buffer(frame.instances);
+        frame.instance_capacity = 0;
+    } else {
+        const VkDeviceSize bytes = gpu_instances.size() * sizeof(GpuInstance);
+        if (frame.instance_capacity < bytes) {
+            destroy_buffer(frame.instances);
+            frame.instances = create_buffer(bytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, true);
+            frame.instance_capacity = bytes;
+            const auto name = "instances.slot" + std::to_string(m_ring.slot());
+            set_name(VK_OBJECT_TYPE_BUFFER, reinterpret_cast<uint64_t>(frame.instances.handle), name.c_str());
+        }
+        check(vmaCopyMemoryToAllocation(m_allocator, gpu_instances.data(), frame.instances.memory,
+                                        0, bytes), "update instance buffer");
+    }
+    frame.instance_draws = std::move(draws);
+    frame.instance_revision = m_instance_revision;
+    ++m_instance_uploads;
 }
 
 } // namespace ski::render

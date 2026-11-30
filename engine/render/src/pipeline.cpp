@@ -1,6 +1,8 @@
 #include "ski_render/renderer.hpp"
 #include "hill.vert.spv.hpp"
 #include "hill.frag.spv.hpp"
+#include "instance.vert.spv.hpp"
+#include "instance.frag.spv.hpp"
 
 #include <array>
 #include <span>
@@ -30,11 +32,17 @@ VkShaderModule make_shader(VkDevice device, std::span<const uint32_t> code) {
 void Renderer::create_shader_modules() {
     m_vert_module = make_shader(m_device, shaders::k_hill_vert_spv);
     m_frag_module = make_shader(m_device, shaders::k_hill_frag_spv);
+    m_instance_vert_module = make_shader(m_device, shaders::k_instance_vert_spv);
+    m_instance_frag_module = make_shader(m_device, shaders::k_instance_frag_spv);
 }
 
 void Renderer::destroy_shader_modules() noexcept {
+    vkDestroyShaderModule(m_device, m_instance_frag_module, nullptr);
+    vkDestroyShaderModule(m_device, m_instance_vert_module, nullptr);
     vkDestroyShaderModule(m_device, m_frag_module, nullptr);
     vkDestroyShaderModule(m_device, m_vert_module, nullptr);
+    m_instance_frag_module = VK_NULL_HANDLE;
+    m_instance_vert_module = VK_NULL_HANDLE;
     m_frag_module = VK_NULL_HANDLE;
     m_vert_module = VK_NULL_HANDLE;
 }
@@ -54,15 +62,17 @@ void Renderer::destroy_pipeline_layout() noexcept {
 }
 
 void Renderer::destroy_pipeline() noexcept {
+    vkDestroyPipeline(m_device, m_instance_pipeline, nullptr);
     vkDestroyPipeline(m_device, m_marking_pipeline, nullptr);
     vkDestroyPipeline(m_device, m_pipeline, nullptr);
+    m_instance_pipeline = VK_NULL_HANDLE;
     m_marking_pipeline = VK_NULL_HANDLE;
     m_pipeline = VK_NULL_HANDLE;
 }
 
 void Renderer::ensure_pipeline() {
     const VkFormat format = m_swapchain->format();
-    if (m_pipeline && m_marking_pipeline &&  m_pipeline_format == format) return;
+    if (m_pipeline && m_marking_pipeline && m_instance_pipeline && m_pipeline_format == format) return;
     destroy_pipeline();
 
     using sim::hill::MeshVertex;
@@ -79,6 +89,30 @@ void Renderer::ensure_pipeline() {
     static_vertices.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(static_attributes.size());
     static_vertices.pVertexBindingDescriptions = &static_binding;
     static_vertices.pVertexAttributeDescriptions = static_attributes.data();
+
+    const std::array instance_bindings{
+        static_binding,
+        VkVertexInputBindingDescription{1, sizeof(GpuInstance), VK_VERTEX_INPUT_RATE_INSTANCE},
+    };
+    std::array<VkVertexInputAttributeDescription, 10> instance_attributes{
+        VkVertexInputAttributeDescription{0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(MeshVertex, position)},
+        VkVertexInputAttributeDescription{1, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(MeshVertex, normal)},
+        VkVertexInputAttributeDescription{2, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(MeshVertex, color)},
+        VkVertexInputAttributeDescription{3, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(MeshVertex, uv)},
+    };
+    for (std::uint32_t column = 0; column < 4; ++column) {
+        instance_attributes[4 + column] = {
+            4 + column, 1, VK_FORMAT_R32G32B32A32_SFLOAT,
+            static_cast<std::uint32_t>(offsetof(GpuInstance, transform) + column * sizeof(glm::vec4))};
+    }
+    instance_attributes[8] = {8, 1, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(GpuInstance, tint)};
+    instance_attributes[9] = {9, 1, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(GpuInstance, atlas_rect)};
+    VkPipelineVertexInputStateCreateInfo instance_vertices{};
+    instance_vertices.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+    instance_vertices.vertexBindingDescriptionCount = static_cast<std::uint32_t>(instance_bindings.size());
+    instance_vertices.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(instance_attributes.size());
+    instance_vertices.pVertexBindingDescriptions = instance_bindings.data();
+    instance_vertices.pVertexAttributeDescriptions = instance_attributes.data();
 
     VkPipelineInputAssemblyStateCreateInfo assembly{};
     assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
@@ -151,6 +185,7 @@ void Renderer::ensure_pipeline() {
 
     create(m_vert_module, m_frag_module, static_vertices, false, m_pipeline);
     create(m_vert_module, m_frag_module, static_vertices, true, m_marking_pipeline);
+    create(m_instance_vert_module, m_instance_frag_module, instance_vertices, false, m_instance_pipeline);
     m_pipeline_format = format;
 }
 

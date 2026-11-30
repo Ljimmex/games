@@ -101,8 +101,12 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
                     int frame_target) {
     const bool update_marking = SDL_getenv("SKI_VK06_STRESS") != nullptr &&
                                 !scene.markings.empty();
+    const bool reload_instances = SDL_getenv("SKI_VK07_RELOAD") != nullptr &&
+                                  !scene.instance_batches.empty();
     const auto terrain_uploads = renderer.terrain_upload_count();
     auto marking = update_marking ? scene.markings.front() : ski::sim::hill::MeshData{};
+    const auto original_instances = reload_instances ? scene.instance_batches.front().instances
+                                                     : std::vector<ski::render::Instance>{};
     for (int i = 0; i < frame_target; ++i) {
         if (loop.pump_events()) break;
 
@@ -116,6 +120,14 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
             for (auto& vertex : marking.vertices) vertex.color = glm::vec3(shade, 0.08f, 0.08f);
             renderer.update_marking(0, marking);
         }
+        if (reload_instances) {
+            auto instances = original_instances;
+            // Both slots see the empty, single-instance and full batches in turn.
+            if (i % 3 == 0) instances.clear();
+            if (i % 3 == 1 && !instances.empty()) instances.resize(1);
+            scene.instance_batches.front().instances = instances;
+            renderer.set_instances(0, std::move(instances));
+        }
         const auto previous_uploads = renderer.marking_upload_count();
         if (!renderer.draw_frame(window_extent(win))) continue;
         if (update_marking && renderer.frames_rendered() > renderer.k_frames_in_flight &&
@@ -123,6 +135,10 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
             throw std::runtime_error("Expected a single strip upload after both slots were initialized");
         if (renderer.last_draw_calls() != ski::render::scene_draw_call_count(scene))
             throw std::runtime_error("Unexpected draw count for the active batches");
+        std::size_t expected_instances = 0;
+        for (const auto& batch : scene.instance_batches) expected_instances += batch.instances.size();
+        if (renderer.last_instance_count() != expected_instances)
+            throw std::runtime_error("Unexpected number of rendered instances");
     }
 
     renderer.wait_idle();
@@ -132,7 +148,10 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
               << "  skipped=" << renderer.frames_skipped()
               << "  validation_errors=" << errors << '\n'
               << "[VK06] terrain_uploads=" << renderer.terrain_upload_count()
-              << " marking_uploads=" << renderer.marking_upload_count() << '\n';
+              << " marking_uploads=" << renderer.marking_upload_count() << '\n'
+              << "[VK07] draw_calls=" << renderer.last_draw_calls()
+              << " instances=" << renderer.last_instance_count()
+              << " instance_uploads=" << renderer.instance_upload_count() << '\n';
 
     if (errors == 0 && renderer.frames_rendered() >= static_cast<uint64_t>(frame_target) &&
         terrain_uploads == 1 && renderer.terrain_upload_count() == terrain_uploads) {
@@ -169,6 +188,25 @@ int main(int argc, char** argv) {
                 throw std::invalid_argument("SKI_SCENE_SEED must be an unsigned 32-bit integer");
         }
         auto scene = ski::scene::build_hill_scene(definition, profile, seed);
+        if (const char* raw = SDL_getenv("SKI_VK07_INSTANCES")) {
+            std::string_view value(raw);
+            std::uint32_t count = 0;
+            auto result = std::from_chars(raw, raw + value.size(), count);
+            if (result.ec != std::errc{} || result.ptr != raw + value.size())
+                throw std::invalid_argument("SKI_VK07_INSTANCES must be an unsigned 32-bit integer");
+            if (scene.instance_batches.empty()) throw std::runtime_error("Scene has no instance batch");
+            auto& instances = scene.instance_batches.front().instances;
+            const auto original = instances;
+            if (count && original.empty()) throw std::invalid_argument("No tree available for the instance test");
+            instances.clear();
+            instances.reserve(count);
+            for (std::uint32_t i = 0; i < count; ++i) {
+                auto instance = original[i % original.size()];
+                instance.transform[3].z -= 3.f * static_cast<float>(i / original.size());
+                instance.material = 0; // Compare populations with the same mesh and material.
+                instances.push_back(instance);
+            }
+        }
         auto low = scene.terrain.vertices.front().position;
         auto high = low;
         for (const auto& vertex : scene.terrain.vertices) {
@@ -183,6 +221,8 @@ int main(int argc, char** argv) {
         bool side_camera = true;
         std::size_t triangles = scene.terrain.indices.size() / 3;
         for (const auto& marking : scene.markings) triangles += marking.indices.size() / 3;
+        for (const auto& batch : scene.instance_batches)
+            triangles += batch.mesh.indices.size() / 3 * batch.instances.size();
         std::cout << "[HILL] " << definition.id << " | " << triangles << " triangles | "
                   << ski::render::scene_draw_call_count(scene) << " draw calls\n";
 
@@ -214,21 +254,35 @@ int main(int argc, char** argv) {
             {static_cast<uint32_t>(initial.w), static_cast<uint32_t>(initial.h)},
             families);
 
-        ski::render::Renderer renderer(
-            static_cast<VkInstance>(vk.instance()),
-            static_cast<VkDevice>(vk.device()),
-            static_cast<VkPhysicalDevice>(vk.physical_device()),
-            static_cast<VkQueue>(vk.graphics_queue()),
-            static_cast<VkQueue>(vk.present_queue()),
-            vk.queue_families().graphics,
-            swapchain, scene);
+        const auto make_renderer = [&](ski::render::SceneData data) {
+            return ski::render::Renderer(
+                static_cast<VkInstance>(vk.instance()),
+                static_cast<VkDevice>(vk.device()),
+                static_cast<VkPhysicalDevice>(vk.physical_device()),
+                static_cast<VkQueue>(vk.graphics_queue()),
+                static_cast<VkQueue>(vk.present_queue()),
+                vk.queue_families().graphics, swapchain, std::move(data));
+        };
+        const char* frames = SDL_getenv("SKI_VK03_FRAMES");
+        if (frames && SDL_getenv("SKI_VK07_RELOAD")) {
+            if (!base) throw std::runtime_error(SDL_GetError());
+            const auto warmup = ski::sim::hill::load_hill(
+                std::filesystem::path(base) / "hills" / "training_hill.json");
+            const ski::sim::hill::HillProfile warmup_profile(warmup);
+            auto previous = make_renderer(ski::scene::build_hill_scene(warmup, warmup_profile, seed));
+            previous.set_view(side_view);
+            for (uint32_t i = 0; i < previous.k_frames_in_flight; ++i)
+                previous.draw_frame(window_extent(win));
+            std::cout << "[VK07] reload " << warmup.id << " -> " << definition.id << '\n';
+        }
+        auto renderer = make_renderer(frames ? scene : std::move(scene));
         renderer.set_view(side_view);
 
         if (SDL_getenv("SKI_VK02_STRESS") != nullptr) {
             return run_resize_stress(loop, swapchain, renderer);
         }
 
-        if (const char* frames = SDL_getenv("SKI_VK03_FRAMES")) {
+        if (frames) {
             return run_frame_smoke(loop, renderer, scene, std::max(1, std::atoi(frames)));
         }
 

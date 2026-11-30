@@ -112,3 +112,20 @@ $env:SKI_VK06_STRESS = '1'
 .\build\windows-debug\app\skoki_app.exe
 Remove-Item Env:SKI_VK06_STRESS, Env:SKI_VK03_FRAMES
 ```
+
+### VK-07 — instancje drzew i atlas materiałów
+
+W zwykłej scenie drzewa dzielą jedną siatkę i atlas z czterema wariantami koloru. Aby porównać koszt rysowania przy stałym materiale, uruchom dwie próby w PowerShellu:
+
+```powershell
+$env:SKI_VK03_FRAMES = '120'
+foreach ($count in 1, 1000) {
+    $env:SKI_VK07_INSTANCES = "$count"
+    .\build\windows-debug\app\skoki_app.exe
+}
+$env:SKI_VK07_RELOAD = '1'
+.\build\windows-debug\app\skoki_app.exe
+Remove-Item Env:SKI_VK03_FRAMES, Env:SKI_VK07_INSTANCES, Env:SKI_VK07_RELOAD
+```
+
+Dla domyślnej skoczni obie pierwsze próby raportują `draw_calls=22`. Ostatnia próba ładuje skocznię treningową, wymienia scenę i cyklicznie rysuje 0, 1 i 1000 instancji. Przy zwalnianiu każdej sceny oczekiwany wynik to `[VMA] live allocations at shutdown=0`.

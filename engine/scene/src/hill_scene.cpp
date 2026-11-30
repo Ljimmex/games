@@ -216,7 +216,7 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
     const auto foothill = [&](double x) { return std::lerp(base, in.sample(x).y, .40) - .25; };
     for (double x = in.min_x(); x < in.max_x(); x += 2.) {
         double next = std::min(x + 2., in.max_x());
-        float y = foothill(x), ny = foothill(next);
+        const double y = foothill(x), ny = foothill(next);
         face(mesh, {x, y, -11}, {x, y, 11}, {next, ny, 11}, {next, ny, -11}, snow * .84f);
         face(mesh, {x, y, 11}, {x, y - 4, 10}, {next, ny - 4, 10}, {next, ny, 11}, rock);
         face(mesh, {x, y, -11}, {next, ny, -11}, {next, ny - 4, -10}, {x, y - 4, -10}, rock);
@@ -225,7 +225,7 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
     }
     for (double x = in.min_x(); x < in.max_x(); x += 5.) {
         const auto at = in.sample(x);
-        float h = at.y - foothill(x);
+        const double h = at.y - foothill(x);
         if (h > 0)
             for (int side : {-1, 1})
                 box(mesh, {x, foothill(x), side * at.width * .42}, {.48, h, .48}, steel);
@@ -250,6 +250,14 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
         box(mesh, foot, {12, h, 1.35}, steel);
         box(mesh, foot + V(0, h, 0), {12, .22, 1.36}, timber);
     }
+    scene.materials = {
+        {{1.f, 1.f, 1.f, 1.f}, {0.f, 0.f, .5f, .5f}},
+        {{.93f, .98f, 1.f, 1.f}, {.5f, 0.f, .5f, .5f}},
+        {{1.f, .97f, .90f, 1.f}, {0.f, .5f, .5f, .5f}},
+        {{.90f, 1.f, .93f, 1.f}, {.5f, .5f, .5f, .5f}},
+    };
+    render::InstanceBatch trees;
+    tree(trees.mesh, V(0), 1.f);
     std::mt19937 rng(seed);
     const auto unit = [&]() { return static_cast<double>(rng()) / 4294967296.; };
     for (int i = 0; i < 38; ++i) {
@@ -261,8 +269,12 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
             z = -z;
         if (z < 0 && std::abs(x - stand.x) < 7)
             continue;
-        tree(mesh, pt(point, -.3, z), 3.8f + static_cast<float>(unit()) * 4.8f);
+        const float height = 3.8f + static_cast<float>(unit()) * 4.8f;
+        const auto transform = glm::scale(glm::translate(glm::mat4(1.f), pt(point, -.3, z)),
+                                          V(height));
+        trees.instances.push_back({transform, static_cast<std::uint32_t>(i % scene.materials.size())});
     }
+    scene.instance_batches.push_back(std::move(trees));
     return scene;
 }
 } // namespace ski::scene
