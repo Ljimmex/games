@@ -143,9 +143,11 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 > [!NOTE]
 > Fizyka MVP działa w płaszczyźnie pionowej z lekkim balansem bocznym (pełniejsze 3D w kolejnych iteracjach).
 
-- [ ] **PHYS-01 — Rdzeń pętli 120 Hz i maszyna stanów skoku** `P0` · *Zależy od: HILL-04*
+- [x] **PHYS-01 — Rdzeń pętli 120 Hz i maszyna stanów skoku** `P0` · *Zależy od: HILL-04*
   - **Zakres:** Stały krok `fixedDt = 1/120 s`, akumulator z `clamp(frameTime, 0.0, 0.25)`, produkcja niemutowalnych snapshotów i interpolacja do renderera, rejestracja inputu per tick. Stany: `OnGate → Inrun → Takeoff → Flight → Landing → Outrun → Finished` (+ `Fall` i `Cancelled`) ze zdarzeniami wejścia/wyjścia.
   - **DoD:** Symulacja działa niezależnie w CLI/testach (30/60/144 FPS dają wynik w przyjętej tolerancji dla tego samego inputu).
+  - **Wynik:** [API i kontrakt czasu](docs/physics/jump-simulation.md). `JumpSimulation` i `ski_jump_cli` działają w buildzie headless bez SDL/Vulkan. Kinematyka poszczególnych faz jest jawnie przejściowa do PHYS-02–05; kontrakt ticków, snapshotów, zdarzeń i inputu jest gotowy.
+  - **Weryfikacja (30.11.2026):** Windows Debug CTest 3/3, headless 2/2. CLI K60 dla 30/60/144 FPS zwraca identyczne `Finished`, tick 836, czas 6,966667 s i dystans 61,051068 m. Zakopane kończy w ticku 1005. Testy obejmują także clamp, input na tick, interpolację i stany terminalne.
 - [ ] **PHYS-02 — Fizyka najazdu i przejścia przez próg** `P0` · *Zależy od: PHYS-01*
   - **Zakres:** Pozycja `s` po krzywej najazdu, prędkość styczna `v`, przyspieszenie `g·sin(α) − μ·g·cos(α) − opór/m`, integracja półjawnym Eulerem. Belka ustawia początkowe `s`, nie gotową prędkość.
   - **DoD:** Wyższy numer belki (dłuższy najazd) daje wyższą prędkość na progu (w km/h) w identycznych warunkach.

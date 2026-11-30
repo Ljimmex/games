@@ -1,0 +1,62 @@
+#include "ski_sim/hill/hill_definition.hpp"
+#include "ski_sim/physics/jump_sim.hpp"
+
+#include <charconv>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
+#include <string_view>
+
+namespace {
+
+int positive_argument(const char* text, const char* name) {
+    int value = 0;
+    const std::string_view view(text);
+    const auto result = std::from_chars(view.data(), view.data() + view.size(), value);
+    if (result.ec != std::errc{} || result.ptr != view.data() + view.size() || value <= 0)
+        throw std::invalid_argument(std::string(name) + " must be a positive integer");
+    return value;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    try {
+        if (argc > 4) {
+            std::cerr << "Usage: ski_jump_cli [hill.json] [fps] [seconds]\n";
+            return 2;
+        }
+        const std::filesystem::path path = argc >= 2 ? argv[1] : "data/hills/test_hill.json";
+        const int fps = argc >= 3 ? positive_argument(argv[2], "fps") : 120;
+        const int seconds = argc >= 4 ? positive_argument(argv[3], "seconds") : 10;
+        const auto definition = ski::sim::hill::load_hill(path);
+        ski::sim::physics::JumpSimulation simulation(definition);
+        const ski::sim::physics::JumpInput input{.start = true};
+        for (int frame = 0; frame < fps * seconds; ++frame)
+            simulation.advance_frame(1.0 / fps, input);
+
+        for (const auto& event : simulation.events()) {
+            std::cout << event.tick << ' '
+                      << (event.type == ski::sim::physics::JumpEventType::Enter ? "enter" : "exit") << ' '
+                      << ski::sim::physics::state_name(event.from) << " -> "
+                      << ski::sim::physics::state_name(event.to) << '\n';
+        }
+        const auto& snapshot = simulation.snapshot();
+        std::cout << std::fixed << std::setprecision(6)
+                  << "result=" << ski::sim::physics::state_name(snapshot.state)
+                  << " tick=" << snapshot.tick
+                  << " time=" << snapshot.time
+                  << " position=(" << snapshot.position.x << ',' << snapshot.position.y
+                  << ',' << snapshot.position.z << ')'
+                  << " inputs=" << simulation.input_log().size();
+        if (snapshot.state != ski::sim::physics::JumpState::OnGate &&
+            snapshot.state != ski::sim::physics::JumpState::Inrun &&
+            snapshot.state != ski::sim::physics::JumpState::Cancelled)
+            std::cout << " distance=" << simulation.profile().distance_at_contact(snapshot.position.x);
+        std::cout << '\n';
+        return snapshot.state == ski::sim::physics::JumpState::Finished ? 0 : 1;
+    } catch (const std::exception& error) {
+        std::cerr << "ski_jump_cli: " << error.what() << '\n';
+        return 2;
+    }
+}

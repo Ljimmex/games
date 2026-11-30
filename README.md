@@ -128,6 +128,10 @@ Opcjonalne pole `environmentProfile` wskazuje osobny JSON z seedem i zarejestrow
 
 Cztery deterministyczne strefy rozmieszczają drzewa poza korytarzem sportowym, najazdem, pasem kamery oraz obrysami wieży i trybun. Każda strefa ma własny strumień losowy oparty na stabilnym ID, dlatego dodanie strefy nie zmienia istniejącego układu. Kontrola obejmuje pełny obrys korony, wysokość i nachylenie podłoża, bez modyfikowania kolizji lub siatki sportowej. [Angielska dokumentacja zawiera algorytm, testy hashy i zrzuty obu kamer](docs/hills/environment-zones.md).
 
+### PHYS-01 — rdzeń symulacji skoku 120 Hz
+
+`JumpSimulation` działa headless bez SDL i Vulkana. Zapewnia maszynę stanów od `OnGate` do `Finished`, warianty `Fall` i `Cancelled`, zdarzenia wejścia/wyjścia, niezmienne snapshoty, interpolację oraz rejestr inputu na każdy tick. Akumulator ogranicza czas klatki do 0,25 s. Dostępny jest także `ski_jump_cli` w buildzie pełnym i headless; 30/60/144 FPS dają identyczny wynik. [Angielska dokumentacja API, kinematyka przejściowa i instrukcja CLI](docs/physics/jump-simulation.md).
+
 ### VK-06 — test aktualizacji pasów
 
 Z katalogu projektu uruchom poniższe polecenia w PowerShellu. Test zmienia kolor jednego pasa w każdej klatce i sprawdza liczbę aktualizacji po wypełnieniu obu slotów. Dla K60 oczekiwany wynik to `terrain_uploads=1` i `marking_uploads=158` (40 pasów przy inicjalizacji obu slotów i 118 pojedynczych aktualizacji).

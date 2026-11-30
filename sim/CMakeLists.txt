@@ -8,6 +8,7 @@ add_library(ski_sim STATIC
     hill/hill_profile.cpp
     hill/hill_contact.cpp
     hill/mesh_data.cpp
+    physics/jump_sim.cpp
 )
 
 add_library(ski::sim ALIAS ski_sim)
@@ -16,6 +17,7 @@ target_include_directories(ski_sim
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include
         ${CMAKE_CURRENT_SOURCE_DIR}/hill/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/physics/include
 )
 
 target_link_libraries(ski_sim
