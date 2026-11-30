@@ -40,6 +40,7 @@ if(SKI_BUILD_ENGINE)
         test_frame_sync.cpp
         test_free_camera.cpp
         test_hill_scene.cpp
+        test_hill_environment.cpp
     )
 
     target_include_directories(ski_render_tests

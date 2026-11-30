@@ -1,11 +1,11 @@
 #include "ski_scene/hill_scene.hpp"
 #include "mesh_builders.hpp"
+#include "ski_scene/hill_environment.hpp"
 #include <glm/geometric.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numeric>
-#include <random>
 #include <stdexcept>
 
 namespace ski::scene {
@@ -191,21 +191,11 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
     };
     render::InstanceBatch trees;
     tree(trees.mesh, V(0), 1.f);
-    std::mt19937 rng(seed);
-    const auto unit = [&]() { return static_cast<double>(rng()) / 4294967296.; };
-    for (int i = 0; i < 38; ++i) {
-        auto x = std::lerp(landing.min_x(), p.outrun().max_x(), (i + unit()) / 38.);
-        auto point = ground(p, x).sample(x);
-        double z = point.width * .5 + 8. + unit() * 5.;
-        // Leave a clear sightline along the near edge.
-        if (i % 5 != 0)
-            z = -z;
-        if (z < 0 && std::abs(x - stand.x) < 7)
-            continue;
-        const float height = 3.8f + static_cast<float>(unit()) * 4.8f;
-        const auto transform = glm::scale(glm::translate(glm::mat4(1.f), pt(point, -.3, z)),
-                                          V(height));
-        trees.instances.push_back({transform, static_cast<std::uint32_t>(i % scene.materials.size())});
+    const auto environment = make_environment_layout(p);
+    for (const auto& placement : scatter_environment_trees(p, environment, seed)) {
+        const auto transform = glm::scale(glm::translate(glm::mat4(1.f), V(placement.base)),
+                                          V(static_cast<float>(placement.height)));
+        trees.instances.push_back({transform, placement.material});
     }
     scene.instance_batches.push_back(std::move(trees));
     return scene;

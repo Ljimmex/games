@@ -61,6 +61,7 @@ ski_apply_project_options(ski_render)
 add_library(ski_scene STATIC
     scene/src/hill_scene.cpp
     scene/src/hill_lines.cpp
+    scene/src/hill_environment.cpp
 )
 add_library(ski::scene ALIAS ski_scene)
 target_include_directories(ski_scene PUBLIC

@@ -128,11 +128,13 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Testy:** Migracja K60/K30 bez pola oraz odrzucenie błędnej referencji.
   - **Wynik:** [Format, rejestr i zasady migracji](docs/hills/environment-profiles.md). Zakopane używa zewnętrznego profilu z seedem 2027; K60/K30 zachowują stary format. Zmiana seeda zmienia tylko instancje drzew, bez zmiany terenu, linii, pomiaru, homologacji ani metadanych rekordów.
   - **Weryfikacja (30.11.2026):** Windows Debug. Testy błędnych ścieżek, hillId, wersji, rewizji, jednostek, seedów i rejestru oraz migracji K60/K30. Poprawna składnia 6 plików JSON. CTest: headless 1/1, z silnikiem 2/2. Radeon RX 6950 XT: K60, K30 i Zakopane z profilem zewnętrznym po 120 klatek, zero błędów walidacji i zero aktywnych alokacji VMA; Zakopane zachowało 13210 trójkątów.
-- [ ] **HILL-10 — Teren, strefy i wykluczenia** `P1` · *Zależy od: HILL-09* · *Złożoność: M*
+- [x] **HILL-10 — Teren, strefy i wykluczenia** `P1` · *Zależy od: HILL-09* · *Złożoność: M*
   - **Cel:** Rozmieścić roślinność i zabudowę poza korytarzem sportowym.
   - **Zakres:** Generator wysokości i wielokątów z maską nachylenia, odległości, kamer i toru. Osobny strumień losowy na stabilne ID strefy.
   - **DoD / akceptacja:** Stały seed i profil dają ten sam układ. Dodanie strefy nie przestawia innych.
   - **Testy:** Hash zbioru instancji, test obrysu obiektów przy krawędziach, dwie kamery.
+  - **Wynik:** [Strefy, maski i deterministyczne strumienie](docs/hills/environment-zones.md). Cztery strefy generują 38 drzew z kontrolą pełnego obrysu względem korytarza, toru, kamery, wieży i trybun. Dodanie strefy nie zmienia istniejących instancji, a wysokość otoczenia nie modyfikuje terenu ani kolizji sportowej.
+  - **Weryfikacja (30.11.2026):** Windows Debug. Powtarzalne hashe, zmiana seeda, dodanie strefy na początku listy bez zmian starych wyników, odrzucenie obrysów na krawędach i wszystkie maski. Zrzuty kamery bocznej i swobodnej. CTest: headless 1/1, z silnikiem 2/2. Radeon RX 6950 XT: K60, K30 i Zakopane po 120 klatek oraz 38 instancji, zero błędów walidacji i zero aktywnych alokacji VMA.
 
 ---
 

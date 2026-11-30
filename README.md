@@ -124,6 +124,10 @@ Profil zimowy wykorzystuje wymiary certyfikatu FIS 105/POL. Tytuł okna wskazuje
 
 Opcjonalne pole `environmentProfile` wskazuje osobny JSON z seedem i zarejestrowanymi prefabami otoczenia. Wczytywanie sprawdza zgodność `hillId`, wersję, rewizję, jednostki, zakres seeda oraz identyfikatory rejestru. Stare pliki K60/K30 działają bez zmian. Profil wpływa wyłącznie na wygląd: geometria sportowa, pomiar, homologacja i metadane rekordów pozostają niezależne. [Angielska dokumentacja formatu i migracji](docs/hills/environment-profiles.md).
 
+### HILL-10 — teren, strefy i wykluczenia
+
+Cztery deterministyczne strefy rozmieszczają drzewa poza korytarzem sportowym, najazdem, pasem kamery oraz obrysami wieży i trybun. Każda strefa ma własny strumień losowy oparty na stabilnym ID, dlatego dodanie strefy nie zmienia istniejącego układu. Kontrola obejmuje pełny obrys korony, wysokość i nachylenie podłoża, bez modyfikowania kolizji lub siatki sportowej. [Angielska dokumentacja zawiera algorytm, testy hashy i zrzuty obu kamer](docs/hills/environment-zones.md).
+
 ### VK-06 — test aktualizacji pasów
 
 Z katalogu projektu uruchom poniższe polecenia w PowerShellu. Test zmienia kolor jednego pasa w każdej klatce i sprawdza liczbę aktualizacji po wypełnieniu obu slotów. Dla K60 oczekiwany wynik to `terrain_uploads=1` i `marking_uploads=158` (40 pasów przy inicjalizacji obu slotów i 118 pojedynczych aktualizacji).
