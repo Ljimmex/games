@@ -41,6 +41,8 @@ public:
     bool draw_frame(VkExtent2D window_extent, const ClearColor& color);
 
     void set_view(const glm::mat4& view) noexcept { m_view = view; }
+    using Overlay = std::function<void(VkCommandBuffer, VkExtent2D, VkFormat, VkFormat)>;
+    void set_overlay(Overlay overlay) { m_overlay = std::move(overlay); }
     void update_marking(std::size_t index, sim::hill::MeshData mesh);
     void set_instances(std::size_t batch, std::vector<Instance> instances);
 
@@ -118,6 +120,7 @@ private:
     VkFormat         m_pipeline_format = VK_FORMAT_UNDEFINED;
 
     glm::mat4 m_view{1.f};
+    Overlay m_overlay;
     VmaAllocator m_allocator{};
     RenderMesh m_mesh{};
     std::vector<RenderMesh> m_instance_meshes;

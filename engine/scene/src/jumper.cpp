@@ -22,7 +22,11 @@ std::vector<render::Instance> pose_jumper(const JumperModel& model,
     using V = glm::vec3;
     const auto& pose = snapshot.pose;
     const bool fallen = snapshot.state == sim::physics::JumpState::Fall;
+    const bool flying = snapshot.state == sim::physics::JumpState::Takeoff ||
+                        snapshot.state == sim::physics::JumpState::Flight;
     const float extension = fallen ? 0.f : static_cast<float>(pose.extension);
+    const float flight_lean = flying ? .25f * static_cast<float>(snapshot.pitch) : 0.f;
+    const float torso_angle = fallen ? -.40f : .40f + extension * .54f + flight_lean;
     auto root = glm::translate(glm::mat4{1}, V(snapshot.position));
     root = glm::rotate(root, static_cast<float>(pose.skiPitch), V{0, 0, 1});
     root = glm::rotate(root, static_cast<float>(pose.bank), V{1, 0, 0});
@@ -57,7 +61,6 @@ std::vector<render::Instance> pose_jumper(const JumperModel& model,
         }
         const V knee = limb(ankle, shin_angle, .43f, .13f, .13f, 1);
         const V hip = limb(knee, thigh_angle, .45f, .16f, .15f, 0);
-        const float torso_angle = fallen ? -.40f : .40f + extension * .54f;
         const V shoulder = hip + V{std::cos(torso_angle), std::sin(torso_angle), 0} * .54f;
         if (side < 0) {
             V centre = hip;

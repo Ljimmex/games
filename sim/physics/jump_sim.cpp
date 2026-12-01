@@ -3,6 +3,7 @@
 #include <glm/geometric.hpp>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 namespace ski::sim::physics {
@@ -118,7 +119,8 @@ void JumpSimulation::update_pose() {
         target_extension = 0.45;
     pose_.extension = approach(pose_.extension, target_extension, 5.0, fixed_dt);
     const bool stagger = state_ == JumpState::Landing && landing_result_->style == LandingStyle::Telemark;
-    pose_.footStagger = approach(pose_.footStagger, stagger ? 0.30 : 0.0, 2.0, fixed_dt);
+    const double stagger_distance = reverse_telemark_ ? -0.30 : 0.30;
+    pose_.footStagger = approach(pose_.footStagger, stagger ? stagger_distance : 0.0, 2.0, fixed_dt);
     if (!airborne) {
         pose_.skiSpread = approach(pose_.skiSpread, 0, 0.8, fixed_dt);
         pose_.bank = approach(pose_.bank, 0, 1.8, fixed_dt);
@@ -164,13 +166,17 @@ void JumpSimulation::advance_inrun() {
         const double lip_time = (tick_ - 1) * fixed_dt + track_time;
         const double error = *takeoff_press_time_ - (lip_time - ideal_lead_seconds);
         const double quality = std::max(0.0, 1.0 - std::abs(error) / ideal_lead_seconds);
-        const double impulse = (180.0 + 1.1 * config_.takeoffSkill) * quality;
-        takeoff_result_ = TakeoffResult{error, impulse};
-        const double normal_speed = std::min(max_flight_speed, impulse / config_.massKg) / std::hypot(1.0, point.slope);
-        velocity_ += glm::dvec3{-point.slope * normal_speed, normal_speed, 0.0};
+        apply_takeoff(point.slope, quality, error);
     }
     transition(JumpState::Takeoff);
     advance_flight(fixed_dt - track_time);
+}
+
+void JumpSimulation::apply_takeoff(double slope, double quality, std::optional<double> timing_error) {
+    const double impulse = (180.0 + 1.1 * config_.takeoffSkill) * quality;
+    takeoff_result_ = TakeoffResult{timing_error, impulse};
+    const double vy = std::min(max_flight_speed, impulse / config_.massKg) / std::hypot(1.0, slope);
+    velocity_ += glm::dvec3{-slope * vy, vy, 0.0};
 }
 
 void JumpSimulation::advance_flight(double dt) {
@@ -192,6 +198,21 @@ void JumpSimulation::advance_flight(double dt) {
     const auto initial_velocity = velocity_;
     velocity_ = limit_flight_speed(velocity_ + acceleration * dt);
     const auto next = position_ + velocity_ * dt;
+    if (position_.x < profile_.inrun().max_x()) {
+        auto from = position_;
+        // Exclude the separating contact at launch from the descending sweep.
+        if (state_ == JumpState::Takeoff) from.y += 1e-7;
+        if (const auto hit = profile_.inrun().sweep_contact(from, next)) {
+            position_ = hit->position;
+            transition(JumpState::Fall);
+            return;
+        }
+        const double lip_x = profile_.inrun().max_x();
+        if (next.x >= lip_x) {
+            const double fraction = (lip_x - position_.x) / (next.x - position_.x);
+            lip_speed_kmh_ = 3.6 * glm::length(initial_velocity + fraction * (velocity_ - initial_velocity));
+        }
+    }
     if (const auto contact = profile_.sweep_contact(position_, next)) {
         if (state_ == JumpState::Takeoff) transition(JumpState::Flight);
         const double remaining = (1.0 - contact->fraction) * dt;
@@ -235,7 +256,7 @@ void JumpSimulation::touch_down(const hill::HillContact& contact, double time) {
     if (result.normalSpeedMps > hard_impact_mps || pitch_error > unsafe_pitch_radians ||
         std::abs(pose_.bank) > unsafe_bank_radians)
         result.style = LandingStyle::Fall;
-    else if (timed && pitch_error <= telemark_max_pitch && result.normalSpeedMps <= telemark_max_impact_mps)
+    else if (!parallel_landing_ && timed && pitch_error <= telemark_max_pitch && result.normalSpeedMps <= telemark_max_impact_mps)
         result.style = LandingStyle::Telemark;
     landing_result_ = result;
     ground_speed_ = std::max(0.0, glm::dot(velocity_, tangent));
@@ -285,19 +306,30 @@ void JumpSimulation::advance_tick(const JumpInput& input) {
         return;
     }
 
-    if (state_ == JumpState::Inrun && input.takeoff && !takeoff_held_ && !takeoff_press_time_)
+    const bool attempt = state_ == JumpState::Inrun && input.takeoff && !takeoff_held_ && !takeoff_press_time_;
+    if (attempt)
         takeoff_press_time_ = (tick_ - 1) * fixed_dt;
     takeoff_held_ = input.takeoff;
-    if ((state_ == JumpState::Flight || state_ == JumpState::Takeoff) &&
-        input.telemark && !telemark_held_ && !telemark_press_time_)
-        telemark_press_time_ = (tick_ - 1) * fixed_dt;
+    if (state_ == JumpState::Flight || state_ == JumpState::Takeoff) {
+        parallel_landing_ |= input.parallelLanding;
+        if (input.telemark && !telemark_held_ && !telemark_press_time_) {
+            telemark_press_time_ = (tick_ - 1) * fixed_dt;
+            reverse_telemark_ = input.reverseTelemark;
+        }
+    }
     telemark_held_ = input.telemark;
     switch (state_) {
     case JumpState::OnGate:
         if (input.start) transition(JumpState::Inrun);
         break;
     case JumpState::Inrun:
-        advance_inrun();
+        if (attempt && estimated_time_to_lip().value_or(std::numeric_limits<double>::infinity()) > 2.0 * ideal_lead_seconds) {
+            apply_takeoff(profile_.inrun().sample(position_.x).slope, 1.0, std::nullopt);
+            transition(JumpState::Takeoff);
+            advance_flight(fixed_dt);
+        } else {
+            advance_inrun();
+        }
         break;
     case JumpState::Takeoff:
         transition(JumpState::Flight);

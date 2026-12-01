@@ -38,6 +38,8 @@ struct JumpInput {
     double balance = 0.0;
     bool takeoff = false;
     double skiSpread = 0.0; // -1 parallel, 0 neutral V, +1 widest V
+    bool parallelLanding = false;
+    bool reverseTelemark = false;
 };
 
 struct TickInput {
@@ -81,7 +83,7 @@ struct LandingResult {
 
 inline constexpr double ideal_lead_seconds = 0.12;
 struct TakeoffResult {
-    double timingErrorSeconds; // Positive means late.
+    std::optional<double> timingErrorSeconds; // Lip-timed attempts only. Positive means late.
     double impulseNs;
 };
 
@@ -144,6 +146,8 @@ private:
     std::optional<TakeoffResult> takeoff_result_;
     bool takeoff_held_ = false;
     bool telemark_held_ = false;
+    bool reverse_telemark_ = false;
+    bool parallel_landing_ = false;
     std::optional<double> telemark_press_time_;
     std::optional<LandingResult> landing_result_;
     std::optional<double> fall_line_x_;
@@ -166,6 +170,7 @@ private:
     void publish_snapshot();
     void update_pose();
     void advance_inrun();
+    void apply_takeoff(double slope, double quality, std::optional<double> timing_error);
     void advance_flight(double dt);
     void touch_down(const hill::HillContact& contact, double time);
     void advance_ground(double dt);

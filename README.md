@@ -165,6 +165,19 @@ W locie z kamerą boczną **W/S** opuszcza lub unosi dzioby nart, a **A/D** prze
 
 Naciśnij **T** lub wschodni przycisk pada **80–350 ms przed kontaktem** ze śniegiem, aby wykonać telemark. Przy stabilnym lądowaniu bez telemarku skoczek ląduje obunóż. Zbyt twardy kontakt, duży błąd pochylenia nart lub nadmierny przechył powodują upadek. Wynik w tytule okna pokazuje odległość z chwili lądowania, zaokrągloną w dół do 0,5 m. Skoczek jedzie dalej aż do zatrzymania na wybiegu. [Kryteria i przykład skoku na 120,5 m](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
 
+### PHYS-06 — sterowanie myszą, kamery i wykresy
+
+| Podczas skoku | Sterowanie |
+|---|---|
+| Start z belki | Kliknij lewy lub prawy przycisk myszy. |
+| Wybicie | Wciśnij oba przyciski. Możesz to zrobić już w pierwszym kroku po starcie. Puść oba przed przygotowaniem lądowania. |
+| Sylwetka w locie | Ruch myszy do siebie pochyla skoczka do przodu, ruch od siebie go prostuje. W/S koryguje pochylenie, A/D balans. |
+| Lądowanie | Kliknij LPM lub PPM przed kontaktem, aby wybrać nogę do telemarku. Wciśnij oba jednocześnie, aby lądować obunóż. |
+| Kamery | **1** boczna, **2** śledząca, **3** z belki, **4** TV, **5** swobodna. **C** przełącza kolejno. W kamerze swobodnej mysz steruje widokiem, a Spacja i T obsługują skok. |
+| Analiza i powtórzenie | **F3** pokazuje wykresy prędkości, wysokości nad profilem, kąta natarcia oraz siły nośnej i oporu. **R** ustawia skoczka na belce i czyści wykresy. |
+
+Przy bardzo wczesnym odbiciu skoczek odrywa się od torów w miejscu naciśnięcia. Ponowny kontakt z rozbiegiem oznacza upadek. W ostatnich 240 ms przed progiem naciśnięcie rozpoczyna wyprost do wybicia na krawędzi. W trybie łatwym po zakończeniu próby zobaczysz, o ile przyspieszyć lub opóźnić następne wybicie. [Opis symulacji i telemetrii](docs/physics/jump-simulation.md#jump-controls-cameras-and-telemetry-phys-06).
+
 ### VK-06 — test aktualizacji pasów
 
 Z katalogu projektu uruchom poniższe polecenia w PowerShellu. Test zmienia kolor jednego pasa w każdej klatce i sprawdza liczbę aktualizacji po wypełnieniu obu slotów. Dla K60 oczekiwany wynik to `terrain_uploads=1` i `marking_uploads=158` (40 pasów przy inicjalizacji obu slotów i 118 pojedynczych aktualizacji).

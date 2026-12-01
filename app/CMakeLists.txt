@@ -1,5 +1,7 @@
+find_package(imgui CONFIG REQUIRED)
 add_executable(skoki_app
     main.cpp
+    jump_graphs.cpp
 )
 
 target_link_libraries(skoki_app
@@ -8,6 +10,7 @@ target_link_libraries(skoki_app
         ski::render
         ski::platform
         ski::sim
+        imgui::imgui
 )
 
 ski_apply_project_options(skoki_app)

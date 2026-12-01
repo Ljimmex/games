@@ -383,7 +383,7 @@ TEST_CASE("Timing and athlete skill change launch velocity and distance at the s
     const auto novice = run(ideal_lead_seconds, 10);
     REQUIRE(ideal.crossing.tick == coast.crossing.tick);
     REQUIRE(ideal.lipSpeed == coast.lipSpeed);
-    REQUIRE(std::abs(ideal.takeoff.timingErrorSeconds) < fixed_dt);
+    REQUIRE(std::abs(ideal.takeoff.timingErrorSeconds.value()) < fixed_dt);
     REQUIRE(late.takeoff.timingErrorSeconds > .08);
     REQUIRE(ideal.takeoff.impulseNs > novice.takeoff.impulseNs);
     REQUIRE(late.takeoff.impulseNs > 0);
@@ -403,16 +403,39 @@ TEST_CASE("Timing and athlete skill change launch velocity and distance at the s
     REQUIRE_THAT(std::hypot(at_lip.x, at_lip.y), WithinAbs(ideal.takeoff.impulseNs / 75., 1e-10));
 }
 
+TEST_CASE("An inrun takeoff near the table can clear the lip and reach the landing hill", "[phys-06]") {
+    JumpSimulation sim(ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL), {.gateNumber = 14});
+    for (int i = 0; i < 2000 && !sim.takeoff_result(); ++i) {
+        const auto lead = sim.estimated_time_to_lip();
+        sim.advance_tick({.start = true, .takeoff = lead && *lead <= .32});
+    }
+    REQUIRE(sim.snapshot().state == JumpState::Takeoff);
+    REQUIRE(sim.snapshot().position.x < 0);
+    REQUIRE_FALSE(sim.takeoff_result().value().timingErrorSeconds);
+    REQUIRE_FALSE(sim.lip_speed_kmh());
+    for (int i = 0; i < 3000 && !terminal(sim.snapshot().state); ++i) sim.advance_tick({});
+    REQUIRE(terminal(sim.snapshot().state));
+    REQUIRE(sim.lip_speed_kmh().value() > 0);
+    REQUIRE(sim.landing_result().value().position.x > 0);
+}
+
 TEST_CASE("Early, held and airborne presses cannot produce a second takeoff", "[phys-03]") {
     const auto hill = ski::sim::hill::load_hill(SKI_TEST_HILL);
     JumpSimulation sim(hill);
-    SECTION("An early attempt consumes the window") {
+    SECTION("The first tick after release launches from the gate and falls back onto the track") {
         sim.advance_tick({.start = true});
         sim.advance_tick({.takeoff = true});
-        sim.advance_tick({});
-        for (int i = 0; i < 2000 && !sim.lip_speed_kmh(); ++i)
+        REQUIRE(sim.snapshot().state == JumpState::Takeoff);
+        REQUIRE(sim.snapshot().position.x < 0);
+        REQUIRE(sim.snapshot().position.y > sim.profile().inrun().sample(sim.snapshot().position.x).y);
+        for (int i = 0; i < 200 && !terminal(sim.snapshot().state); ++i)
             sim.advance_tick({.takeoff = true});
-        REQUIRE(sim.takeoff_result().value().impulseNs == 0);
+        REQUIRE(sim.snapshot().state == JumpState::Fall);
+        REQUIRE(sim.snapshot().position.y == sim.profile().inrun().sample(sim.snapshot().position.x).y);
+        REQUIRE(sim.takeoff_result().value().impulseNs > 0);
+        REQUIRE_FALSE(sim.takeoff_result()->timingErrorSeconds);
+        REQUIRE_FALSE(sim.lip_speed_kmh());
+        REQUIRE_FALSE(sim.landing_result());
     }
     SECTION("Holding through release and pressing again in flight gives no impulse") {
         for (int i = 0; i < 2000 && !sim.lip_speed_kmh(); ++i)

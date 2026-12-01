@@ -55,11 +55,13 @@ public:
 
     /// Returns a reference to the current window (created via create_window).
     [[nodiscard]] Window& window();
+    void set_right_drag_capture(bool enabled) { m_right_drag_capture = enabled; }
 
 private:
     std::unique_ptr<Window> m_window;
     void* m_gamepad = nullptr;  // SDL_Gamepad*
     OnEvent m_on_event;         // set for the duration of run()/pump_events()
+    bool m_right_drag_capture = true;
 
     InputState m_input_current{};
     InputState m_input_previous{};

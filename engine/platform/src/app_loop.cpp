@@ -163,7 +163,7 @@ void AppLoop::poll_events(bool& should_quit) {
             if (ev.button.button == SDL_BUTTON_LEFT)  m_input_current.mouse_left  = true;
             if (ev.button.button == SDL_BUTTON_RIGHT) {
                 m_input_current.mouse_right = true;
-                SDL_SetWindowRelativeMouseMode(SDL_GetWindowFromID(ev.button.windowID), true);
+                if (m_right_drag_capture) SDL_SetWindowRelativeMouseMode(SDL_GetWindowFromID(ev.button.windowID), true);
             }
             break;
 
@@ -171,7 +171,7 @@ void AppLoop::poll_events(bool& should_quit) {
             if (ev.button.button == SDL_BUTTON_LEFT)  m_input_current.mouse_left  = false;
             if (ev.button.button == SDL_BUTTON_RIGHT) {
                 m_input_current.mouse_right = false;
-                SDL_SetWindowRelativeMouseMode(SDL_GetWindowFromID(ev.button.windowID), false);
+                if (m_right_drag_capture) SDL_SetWindowRelativeMouseMode(SDL_GetWindowFromID(ev.button.windowID), false);
             }
             break;
 

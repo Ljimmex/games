@@ -110,23 +110,25 @@ double HillProfile::sample_height(double x) const { return ground(x).sample(x).y
 
 glm::dvec3 HillProfile::sample_normal(double x) const { return normal_from_slope(ground(x).sample(x).slope); }
 
-std::optional<HillContact> HillProfile::sweep_contact(glm::dvec3 from, glm::dvec3 to) const {
+std::optional<HillContact> HermiteSpline::sweep_contact(glm::dvec3 from, glm::dvec3 to) const {
     for (int axis = 0; axis < 3; ++axis)
         if (!std::isfinite(from[axis]) || !std::isfinite(to[axis]))
             throw std::invalid_argument("Non-finite hill sweep");
     std::optional<HillContact> earliest;
-    for (const auto* spline : {&landing_, &outrun_}) {
-        const auto& knots = spline->knots();
-        auto right = std::ranges::lower_bound(knots, std::min(from.x, to.x), {}, &ProfilePoint::x);
-        if (right == knots.begin())
-            ++right;
-        for (; right != knots.end() && (right - 1)->x <= std::max(from.x, to.x); ++right) {
-            auto hit = sweep_span(*spline, *(right - 1), *right, from, to);
-            if (hit && (!earliest || hit->fraction < earliest->fraction))
-                earliest = hit;
-        }
+    auto right = std::ranges::lower_bound(points_, std::min(from.x, to.x), {}, &ProfilePoint::x);
+    if (right == points_.begin()) ++right;
+    for (; right != points_.end() && (right - 1)->x <= std::max(from.x, to.x); ++right) {
+        auto hit = sweep_span(*this, *(right - 1), *right, from, to);
+        if (hit && (!earliest || hit->fraction < earliest->fraction)) earliest = hit;
     }
     return earliest;
+}
+
+std::optional<HillContact> HillProfile::sweep_contact(glm::dvec3 from, glm::dvec3 to) const {
+    const auto landing = landing_.sweep_contact(from, to);
+    const auto outrun = outrun_.sweep_contact(from, to);
+    if (outrun && (!landing || outrun->fraction < landing->fraction)) return outrun;
+    return landing;
 }
 
 double HillProfile::distance_at_contact(double x) const {

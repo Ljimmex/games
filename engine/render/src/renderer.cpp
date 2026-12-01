@@ -367,6 +367,7 @@ void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
         }
     }
 
+    if (m_overlay) m_overlay(cmd, extent, m_swapchain->format(), m_depth_format);
     vkCmdEndRendering(cmd);
 
     // Hand the image over to the presentation engine.

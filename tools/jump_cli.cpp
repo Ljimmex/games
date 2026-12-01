@@ -24,7 +24,7 @@ int positive_argument(const char* text, const char* name) {
 int main(int argc, char** argv) {
     try {
         if (argc > 8) {
-            std::cerr << "Usage: ski_jump_cli [hill.json] [fps] [seconds] [gate] [coast|ideal|late] [headwind_mps] [telemark_tick]\n";
+            std::cerr << "Usage: ski_jump_cli [hill.json] [fps] [seconds] [gate] [coast|early|ideal|late] [headwind_mps] [telemark_tick]\n";
             return 2;
         }
         const std::filesystem::path path = argc >= 2 ? argv[1] : "data/hills/test_hill.json";
@@ -43,8 +43,8 @@ int main(int argc, char** argv) {
         }
         ski::sim::physics::JumpSimulation simulation(definition, config);
         const std::string_view timing = argc >= 6 ? argv[5] : "coast";
-        if (timing != "coast" && timing != "ideal" && timing != "late")
-            throw std::invalid_argument("Takeoff timing must be coast, ideal or late");
+        if (timing != "coast" && timing != "early" && timing != "ideal" && timing != "late")
+            throw std::invalid_argument("Takeoff timing must be coast, early, ideal or late");
         const double lead_target = timing == "late" ? 0.025 : ski::sim::physics::ideal_lead_seconds;
         const int telemark_tick = argc >= 8 ? positive_argument(argv[7], "telemark_tick") : 0;
         for (std::int64_t frame = 0; frame < static_cast<std::int64_t>(fps) * seconds &&
@@ -52,7 +52,8 @@ int main(int argc, char** argv) {
             const auto lead = simulation.estimated_time_to_lip();
             simulation.advance_frame(1.0 / fps, {.start = true, .telemark = telemark_tick > 0 &&
                 simulation.snapshot().tick + 1 >= static_cast<std::uint64_t>(telemark_tick),
-                .takeoff = timing != "coast" && lead && *lead <= lead_target});
+                .takeoff = timing == "early" ? simulation.snapshot().state == ski::sim::physics::JumpState::Inrun :
+                           timing != "coast" && lead && *lead <= lead_target});
         }
 
         for (const auto& event : simulation.events()) {
@@ -87,9 +88,11 @@ int main(int argc, char** argv) {
         if (argc >= 7) std::cout << " headwind_mps=" << -config.windMps.x;
         if (const auto speed = simulation.lip_speed_kmh())
             std::cout << " lip_speed_kmh=" << *speed;
-        if (const auto& result = simulation.takeoff_result())
-            std::cout << " takeoff_error_ms=" << 1000.0 * result->timingErrorSeconds
-                      << " impulse_Ns=" << result->impulseNs;
+        if (const auto& result = simulation.takeoff_result()) {
+            if (result->timingErrorSeconds) std::cout << " takeoff_error_ms=" << 1000.0 * *result->timingErrorSeconds;
+            else std::cout << " takeoff_from=inrun";
+            std::cout << " impulse_Ns=" << result->impulseNs;
+        }
         std::cout << '\n';
         return snapshot.state == ski::sim::physics::JumpState::Finished ? 0 : 1;
     } catch (const std::exception& error) {

@@ -50,9 +50,9 @@ When a step reaches the lip, the simulation solves `remaining = (v + a × t) × 
 
 ## Timing the takeoff (PHYS-03)
 
-Start the desktop app with `--easy` or `--hard` to play. Press Space to leave the gate, release it and press it again to take off. R returns the athlete to the gate. The side camera follows the athlete and C switches to the free camera. Easy mode shows an approach notice, a takeoff prompt in the title and green skis during the timing window. Hard mode uses the same athlete and equations and hides the timing cues. Running without a mode opens the hill viewer.
+Start the desktop app with `--easy` or `--hard` to play. Press Space to leave the gate, release it and press it again to take off. R returns the athlete to the gate. C cycles the cameras. Easy mode shows an approach notice, a takeoff prompt in the title and green skis during the timing window. Hard mode uses the same athlete and equations and hides the timing cues. Running without arguments opens the hill viewer.
 
-The first rising edge of `JumpInput::takeoff` during the inrun is recorded at the beginning of its fixed tick. Holding it through the start gives no impulse. The cue estimates the remaining time from track length and current speed. At the lip, the solver uses the actual fractional crossing time to grade the recorded press. Positive error means late. The ideal press leads the lip by 120 ms and the effective window spans 240 ms. A press outside that window yields zero impulse. Once airborne, the skier can no longer push against the table.
+The first rising edge of `JumpInput::takeoff` during the inrun is recorded at the beginning of its fixed tick. Holding it through the start gives no impulse. The cue estimates the remaining time from track length and current speed. A press in the final estimated 240 ms prepares a table takeoff. At the lip, the solver uses the actual fractional crossing time to grade that press. Positive error means late. The ideal press leads the lip by 120 ms. Earlier presses launch directly from the inrun as described in PHYS-06.
 
 ```text
 error   = press time − (lip time − 0.120 s)
@@ -133,6 +133,14 @@ To reproduce a telemark on gate 14, press on tick 1160 at 120 FPS. Contact occur
 .\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 120 18 14 ideal 0 1160
 ```
 
+## Jump controls, cameras and telemetry (PHYS-06)
+
+Click either mouse button to leave the gate. Press both to take off, then release both. In flight, pull the mouse towards you to lean forward or push it away to straighten. The mouse angle persists between movements. Left and right clicks select opposite leading feet for the telemark. A second button pressed within 50 ms while the first remains down selects parallel landing. Impact speed, attitude and landing preparation still determine whether the athlete stays upright. The keyboard controls also remain available.
+
+A takeoff before the preparation window applies the athlete's impulse along the local inrun normal on that tick. Flight begins at the current position and the inrun sweep detects a return to the track. That fall has no landing distance. A skier who clears the lip continues in normal flight. The optional timing error applies only to table takeoffs. Use `ski_jump_cli data/hills/zakopane.json 120 18 14 early` to reproduce a jump in the first tick after release. In this example the athlete returns to the track at tick 103 and the CLI returns the fall status (exit code 1).
+
+Keys 1–4 select the side, following, gate and TV views. The gate camera pans from the starting gate. TV uses fixed stations on the inrun, landing and outrun. Key 5 restores the free camera. F3 toggles the Dear ImGui telemetry window. The optional `--debug-graphs` argument opens it at launch. Five plots retain up to 24 seconds of fixed-step samples at 30 Hz, with speed in km/h, clearance in metres, angle of attack in degrees and lift and drag in newtons. R clears the history and starts a fresh attempt.
+
 ## Immutable snapshots and interpolation
 
 Each active tick publishes a new `JumpSnapshot` with tick, simulation time, state, position, velocity, pitch and balance. All fields are `const`; tests enforce this at compile time. The simulation retains only the two newest snapshots.
@@ -141,7 +149,7 @@ Each active tick publishes a new `JumpSnapshot` with tick, simulation time, stat
 
 ## Input recording
 
-Every active fixed tick appends `TickInput` with its tick number, state at the beginning of the tick and complete `JumpInput` value. The current structure contains start, takeoff, telemark, cancel, pitch, lateral balance and ski spread. A render frame that produces several physics ticks records each tick separately, so replay code does not have to reconstruct input from frame rates.
+Every active fixed tick appends `TickInput` with its tick number, state at the beginning of the tick and complete `JumpInput` value. This includes start, takeoff, telemark, leading foot, parallel landing, cancel, pitch, lateral balance and ski spread. A render frame that produces several physics ticks records each tick separately, so replay code does not have to reconstruct input from frame rates.
 
 `input_log()` and `events()` return const views owned by the simulation. `profile()` exposes the same hill profile used for takeoff geometry, swept landing contact and calibrated distance reporting.
 
@@ -155,7 +163,7 @@ The `tools` directory is built in both full and headless configurations. Run fro
 .\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\test_hill.json 144 18
 ```
 
-Arguments are hill path, render-frame rate, duration in seconds (default 18), gate number (default 1), takeoff input (`coast`, `ideal` or `late`), headwind in m/s and an optional telemark press tick. Inputs are sampled at render frames. Use 120 FPS for tick-exact presses. The CLI reports the stored touchdown distance and the current position. A finished run returns exit code zero. The three K60 runs above finish at tick 1359 with a lip speed of 58.865517 km/h.
+Arguments are hill path, render-frame rate, duration in seconds (default 18), gate number (default 1), takeoff input (`coast`, `early`, `ideal` or `late`), headwind in m/s and an optional telemark press tick. Inputs are sampled at render frames. Use 120 FPS for tick-exact presses. The CLI reports the stored touchdown distance and the current position. A finished run returns exit code zero. The three K60 runs above finish at tick 1359 with a lip speed of 58.865517 km/h.
 
 To compare adjacent gates on the Zakopane winter profile, run from the repository root.
 

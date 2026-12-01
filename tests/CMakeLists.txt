@@ -42,12 +42,14 @@ if(SKI_BUILD_ENGINE)
         test_swapchain.cpp
         test_frame_sync.cpp
         test_free_camera.cpp
+        test_jump_controls.cpp
         test_hill_scene.cpp
         test_hill_environment.cpp
     )
 
     target_include_directories(ski_render_tests
         PRIVATE
+            ${CMAKE_SOURCE_DIR}/app
             ${CMAKE_SOURCE_DIR}/engine/render/include
             ${CMAKE_SOURCE_DIR}/engine/scene/include
             ${CMAKE_SOURCE_DIR}/engine/platform/include

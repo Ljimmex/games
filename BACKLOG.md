@@ -165,9 +165,10 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **DoD:** Brak przenikania przez zeskok przy dużych prędkościach; wykrycie linii upadku jako granicy oceny upadku.
   - **Rozszerzenie 1.1:** Udostępnij fakt lądowania, upadku i przekroczenia zweryfikowanej fall line. Brak danych sportowych musi być widoczny dla walidatora rekordów.
   - **Weryfikacja:** Windows Debug CTest 3/3, headless 2/2. Testy obejmują twarde lądowanie, błędne pochylenie, timing telemarku, zaokrąglenie odległości, hamowanie oraz upadek przed linią, na niej i za nią. Zakopane, belka 14, cisza: 120,765244 m pomiaru i 120,5 m wyniku. [Model lądowania i próba CLI](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
-- [ ] **PHYS-06 — Sterowanie, kamery skoku i debug wykresy** `P0` · *Zależy od: PHYS-05, HILL-05*
+- [x] **PHYS-06 — Sterowanie, kamery skoku i debug wykresy** `P0` · *Zależy od: PHYS-05, HILL-05*
   - **Zakres:** Mapowanie wejścia (Spacja: start/wybicie, mysz lub W/S: pochylenie, A/D: balans, przycisk: telemark), reset skoku, kamery (boczna, śledząca, z belki, TV), podstawowe animacje oraz okno Dear ImGui z wykresem `v`, wysokości, kąta natarcia i sił.
   - **DoD:** Gracz potrafi poprawić wynik po kilku próbach; 100 kolejnych skoków bez zawieszenia.
+  - **Weryfikacja:** Seria 100 skoków z naprzemiennie spóźnionym i poprawnie wyczutym wybiciem. Testy obejmują odbicie zaraz po starcie, upadek na rozbieg, przelot nad progiem, wybór nogi do telemarku i lądowanie obunóż. CTest Windows Debug 3/3, headless 2/2. Próba Vulkan z wykresami przez 2100 klatek bez błędów walidacji. [Sterowanie i kamery](docs/physics/jump-simulation.md#jump-controls-cameras-and-telemetry-phys-06).
 - [ ] **PHYS-07 — Kalibracja bazowa przy zerowym wietrze** `P0` · *Zależy od: PHYS-06, HILL-06*
   - **Zakres:** Seria pomiarowa dla skoczni bazowej przy `W = 0`: strojenie tarcia, impulsu wybicia i krzywych `CL`/`CD` pod prędkość na progu, wysokość nad zeskokiem, typowy zasięg i rozrzut z realnych raportów (nie pojedynczy rekord).
   - **DoD:** Udokumentowane parametry kalibracji w pliku konfiguracyjnym; brak zmian renderera przy strojeniu fizyki.
