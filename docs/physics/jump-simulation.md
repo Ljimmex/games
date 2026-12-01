@@ -1,4 +1,4 @@
-# Fixed-step jump simulation, takeoff and aerodynamic flight
+# Fixed-step jump simulation
 
 PHYS-01 adds a headless 120 Hz jump driver with an explicit state machine, immutable snapshots, render interpolation, per-tick input recording and state transition events. It lives in `sim/physics/` and uses only `ski::sim` and GLM; it does not require SDL, Vulkan, a window or a GPU.
 
@@ -29,7 +29,7 @@ The normal path is:
 OnGate → Inrun → Takeoff → Flight → Landing → Outrun → Finished
 ```
 
-`Fall` and `Cancelled` are also terminal. Cancellation can be requested on any active tick. The provisional landing rule uses extreme lateral balance to enter `Fall`; PHYS-05 will replace this with the actual landing evaluation.
+`Fall` and `Cancelled` are also terminal. Cancellation can be requested on any active tick. A failed touchdown, loss of balance on the ground or leaving the authored surface can end a jump in `Fall`.
 
 Every transition appends separate `Exit` and `Enter` records containing tick, source state and destination state. The initial `Enter OnGate` event is recorded at tick zero. `events()` exposes the complete ordered history.
 
@@ -113,6 +113,26 @@ foreach ($wind in -3,0,3) {
 
 `last_flight_loads()` exposes the last airborne force evaluation in newtons, the capped airspeed in m/s, the angle of attack in radians and the coefficient pair. The regression suite checks force directions, speed-squared scaling, ski opening, stall, reversed and zero flow, bounded bank, and the same takeoff in opposing winds.
 
+## Landing and outrun (PHYS-05)
+
+Press **T** or the gamepad east button shortly before touchdown. The first airborne press starts a single attempt. The simulation compares the press time with the fractional time of first contact from the terrain sweep. At contact it interpolates velocity and ski attitude, measures inward speed along the surface normal and compares ski pitch with the local slope.
+
+| Touchdown | Game thresholds |
+| --- | --- |
+| Fall | Normal speed above 8 m/s, absolute pitch error above 0.70 rad, or absolute bank above 0.28 rad |
+| Telemark | Stable contact, normal speed at most 6 m/s, absolute pitch error at most 0.40 rad and a press 80–350 ms before contact (inclusive) |
+| Parallel | All other stable contacts |
+
+These are provisional gameplay parameters. A successful telemark staggers the boots by up to 0.30 m. The model uses a single contact point representing the middle of the feet. `landing_result()` retains its coordinates, time, style and impact measurements even after a later fall. With distance calibration it also stores raw metres and the awarded distance rounded down to the next half-metre, including exact half-metres unchanged. The optional `inMeasurementRange` flag compares the awarded distance with the published coverage when both are available. [FIS video distance measurement guidelines, §§1.2.2–1.2.3 and 1.3.1](https://assets.fis-ski.com/f/252177/753c59dd70/guidelines-vdm_eng_deu.pdf)
+
+After touchdown the skier carries forward tangential speed, follows the hill surface and uses the remainder of the contact tick to glide. Braking on the outrun reduces horizontal speed to zero at the end of the course. Full lateral input (magnitude above 0.95) can cause a physical fall during the glide. For judging, combine the terminal state with `fall_line_status()`. A fall before or exactly on a verified line is in the judged section. A fall beyond it is outside. A missing line produces `Unverified`, including on the current Zakopane profile. [FIS ICR, §§417.4 and 431.2.3](https://assets.fis-ski.com/f/252177/x/c67426c343/icr-ski-jumping-2024_e_clean.pdf)
+
+To reproduce a telemark on gate 14, press on tick 1160 at 120 FPS. Contact occurs at 9.851342 s with 193 ms of lead. Raw distance is 120.765244 m and the awarded distance is 120.5 m. Omitting the last argument gives a parallel landing at the same distance.
+
+```powershell
+.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 120 18 14 ideal 0 1160
+```
+
 ## Immutable snapshots and interpolation
 
 Each active tick publishes a new `JumpSnapshot` with tick, simulation time, state, position, velocity, pitch and balance. All fields are `const`; tests enforce this at compile time. The simulation retains only the two newest snapshots.
@@ -130,18 +150,18 @@ Every active fixed tick appends `TickInput` with its tick number, state at the b
 The `tools` directory is built in both full and headless configurations. Run from the repository root:
 
 ```powershell
-.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\test_hill.json 30 10
-.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\test_hill.json 60 10
-.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\test_hill.json 144 10
+.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\test_hill.json 30 18
+.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\test_hill.json 60 18
+.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\test_hill.json 144 18
 ```
 
-Arguments are hill path, render-frame rate, duration in seconds and an optional gate number (default 1), followed by an optional takeoff input (`coast`, `ideal` or `late`) and an optional headwind in m/s. The CLI prints the selected gate and, after crossing the lip, the measured speed in km/h. A completed jump returns exit code zero. The three K60 runs above finish at tick 926 with a lip speed of 58.865517 km/h.
+Arguments are hill path, render-frame rate, duration in seconds (default 18), gate number (default 1), takeoff input (`coast`, `ideal` or `late`), headwind in m/s and an optional telemark press tick. Inputs are sampled at render frames. Use 120 FPS for tick-exact presses. The CLI reports the stored touchdown distance and the current position. A finished run returns exit code zero. The three K60 runs above finish at tick 1359 with a lip speed of 58.865517 km/h.
 
 To compare adjacent gates on the Zakopane winter profile, run from the repository root.
 
 ```powershell
 foreach ($gate in 13,14,15) {
-    .\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 60 12 $gate | Select-Object -Last 1
+    .\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 60 24 $gate | Select-Object -Last 1
 }
 ```
 

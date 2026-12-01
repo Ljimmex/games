@@ -60,6 +60,23 @@ struct JumperPose {
     double skiPitch{};  // radians about the lateral axis (positive tips up)
     double skiSpread{}; // half-angle of the V in radians
     double bank{}; // lateral roll about the ski chord in radians
+    double footStagger{}; // fore-aft distance between boots in metres
+};
+
+enum class LandingStyle { Telemark, Parallel, Fall };
+[[nodiscard]] std::string_view landing_name(LandingStyle style) noexcept;
+enum class FallLineStatus { Unverified, BeforeOrOn, Passed };
+
+struct LandingResult {
+    LandingStyle style;
+    glm::dvec3 position;
+    double timeSeconds;
+    double normalSpeedMps;
+    double pitchErrorRadians;
+    std::optional<double> telemarkLeadSeconds;
+    std::optional<double> rawDistanceMeters;
+    std::optional<double> distanceMeters;
+    std::optional<bool> inMeasurementRange; // Empty if distance or official coverage is unknown.
 };
 
 inline constexpr double ideal_lead_seconds = 0.12;
@@ -85,7 +102,7 @@ struct JumpConfig {
     double massKg = 75.0; // Athlete and equipment.
     double dragAreaM2 = 0.20; // Effective drag area Cd * A in still air.
     std::uint32_t landingTicks = 24;
-    std::uint32_t outrunTicks = 240;
+    std::uint32_t outrunTicks = 240; // nominal braking duration
     double takeoffSkill = 70.0; // 0..100
     glm::dvec3 windMps{0}; // downhill, up, across the hill
 };
@@ -106,6 +123,8 @@ public:
     [[nodiscard]] bool show_takeoff_cue(bool easy) const noexcept;
     [[nodiscard]] const std::optional<TakeoffResult>& takeoff_result() const noexcept { return takeoff_result_; }
     [[nodiscard]] const FlightLoads& last_flight_loads() const noexcept { return flight_loads_; }
+    [[nodiscard]] const std::optional<LandingResult>& landing_result() const noexcept { return landing_result_; }
+    [[nodiscard]] FallLineStatus fall_line_status() const noexcept { return fall_line_status_; }
     [[nodiscard]] const hill::HillProfile& profile() const noexcept { return profile_; }
     [[nodiscard]] const std::vector<TickInput>& input_log() const noexcept { return input_log_; }
     [[nodiscard]] const std::vector<JumpStateEvent>& events() const noexcept { return events_; }
@@ -124,6 +143,14 @@ private:
     std::optional<double> takeoff_press_time_;
     std::optional<TakeoffResult> takeoff_result_;
     bool takeoff_held_ = false;
+    bool telemark_held_ = false;
+    std::optional<double> telemark_press_time_;
+    std::optional<LandingResult> landing_result_;
+    std::optional<double> fall_line_x_;
+    std::optional<hill::MeasurementRange> measurement_range_;
+    FallLineStatus fall_line_status_ = FallLineStatus::Unverified;
+    double ground_speed_ = 0.0;
+    double brake_deceleration_ = 0.0;
     JumperPose pose_;
     FlightLoads flight_loads_{};
     double spread_input_ = 0.0;
@@ -140,6 +167,8 @@ private:
     void update_pose();
     void advance_inrun();
     void advance_flight(double dt);
+    void touch_down(const hill::HillContact& contact, double time);
+    void advance_ground(double dt);
 };
 
 } // namespace ski::sim::physics

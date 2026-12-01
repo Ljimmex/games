@@ -137,7 +137,7 @@ Cztery deterministyczne strefy rozmieszczają drzewa poza korytarzem sportowym, 
 Aby wykonać skok z belki 14 w Zakopanem, uruchom z katalogu projektu poniższe polecenie. W ostatnim wierszu `lip_speed_kmh` podaje prędkość na progu. Ostatni argument wybiera belkę (1–34 na Wielkiej Krokwi).
 
 ```powershell
-.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 60 12 14
+.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 60 24 14
 ```
 
 
@@ -160,6 +160,10 @@ W locie z kamerą boczną **W/S** opuszcza lub unosi dzioby nart, a **A/D** prze
 ```
 
 [Model sił, jednostki i porównanie trzech skoków](docs/physics/jump-simulation.md#aerodynamic-flight-phys-04).
+
+### PHYS-05 — lądowanie i wybieg
+
+Naciśnij **T** lub wschodni przycisk pada **80–350 ms przed kontaktem** ze śniegiem, aby wykonać telemark. Przy stabilnym lądowaniu bez telemarku skoczek ląduje obunóż. Zbyt twardy kontakt, duży błąd pochylenia nart lub nadmierny przechył powodują upadek. Wynik w tytule okna pokazuje odległość z chwili lądowania, zaokrągloną w dół do 0,5 m. Skoczek jedzie dalej aż do zatrzymania na wybiegu. [Kryteria i przykład skoku na 120,5 m](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
 
 ### VK-06 — test aktualizacji pasów
 

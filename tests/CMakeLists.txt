@@ -30,7 +30,7 @@ target_compile_definitions(ski_sim_tests PRIVATE
 ski_apply_project_options(ski_sim_tests)
 
 add_test(NAME ski_sim_tests COMMAND ski_sim_tests)
-add_test(NAME ski_jump_cli_smoke COMMAND ski_jump_cli ${CMAKE_CURRENT_BINARY_DIR}/test_hill.json 144 10)
+add_test(NAME ski_jump_cli_smoke COMMAND ski_jump_cli ${CMAKE_CURRENT_BINARY_DIR}/test_hill.json 144 18)
 
 # Headless tests for render logic that needs only Vulkan *types* (no GPU, no
 # loader, no SDL). Built only when the engine (and thus Vulkan headers) is on.

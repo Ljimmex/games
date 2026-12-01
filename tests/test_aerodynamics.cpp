@@ -60,7 +60,7 @@ TEST_CASE("Wind acts in flight and controlled ski opening and bank are damped", 
             sim.advance_tick({.start = true, .takeoff = lead && *lead <= ideal_lead_seconds});
         }
         REQUIRE(sim.snapshot().state == JumpState::Landing);
-        return std::pair{*sim.lip_speed_kmh(), sim.snapshot().position.x};
+        return std::pair{*sim.lip_speed_kmh(), sim.landing_result()->position.x};
     };
     const auto head = landing(-3), calm = landing(0), tail = landing(3);
     REQUIRE(head.first == calm.first);

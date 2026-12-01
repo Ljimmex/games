@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <glm/geometric.hpp>
 
 #include <cmath>
 #include <limits>
@@ -20,6 +21,139 @@ void run_to_state(JumpSimulation& simulation, JumpState state) {
 }
 
 } // namespace
+
+TEST_CASE("Telemark uses the airborne press edge and fractional touchdown time", "[phys-05]") {
+    const auto hill = ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
+    JumpSimulation sim(hill, {.gateNumber = 14});
+    int press_tick = 1160;
+    LandingStyle expected = LandingStyle::Parallel;
+    SECTION("timed press") { expected = LandingStyle::Telemark; }
+    SECTION("too early and held") { press_tick = 1100; }
+    SECTION("too late") { press_tick = 1182; }
+    SECTION("after landing") { press_tick = 1184; }
+    SECTION("held from gate") { press_tick = 1; }
+    for (int tick = 1; tick <= 1183; ++tick) {
+        const auto lead = sim.estimated_time_to_lip();
+        sim.advance_tick({.start = true, .telemark = tick >= press_tick,
+                          .takeoff = lead && *lead <= ideal_lead_seconds});
+    }
+    REQUIRE(sim.snapshot().state == JumpState::Landing);
+    const auto result = sim.landing_result().value();
+    REQUIRE(result.style == expected);
+    REQUIRE(result.timeSeconds > sim.snapshot().time - fixed_dt);
+    REQUIRE(result.timeSeconds < sim.snapshot().time);
+    REQUIRE(result.position.y == sim.profile().sample_height(result.position.x));
+    REQUIRE_THAT(*result.rawDistanceMeters, WithinAbs(120.765244, 1e-6));
+    REQUIRE(result.distanceMeters == 120.5);
+    REQUIRE_FALSE(result.inMeasurementRange.has_value());
+    REQUIRE(sim.fall_line_status() == FallLineStatus::Unverified);
+    if (press_tick == 1 || press_tick > 1183) REQUIRE_FALSE(result.telemarkLeadSeconds);
+    else REQUIRE_THAT(*result.telemarkLeadSeconds,
+                      WithinAbs(result.timeSeconds - (press_tick - 1) * fixed_dt, 1e-12));
+    REQUIRE(sim.snapshot().position.x > result.position.x);
+    REQUIRE(sim.snapshot().velocity.x > 0);
+    REQUIRE((sim.snapshot().pose.footStagger > 0) == (expected == LandingStyle::Telemark));
+    run_to_state(sim, JumpState::Finished);
+    REQUIRE(sim.snapshot().state == JumpState::Finished);
+    REQUIRE(sim.snapshot().velocity == glm::dvec3(0));
+    REQUIRE(sim.snapshot().position.x > result.position.x + 50);
+    REQUIRE(sim.landing_result()->distanceMeters == result.distanceMeters);
+    REQUIRE(sim.landing_result()->style == expected);
+}
+
+TEST_CASE("Verified fall line distinguishes falls before, exactly on and after it", "[phys-05]") {
+    auto hill = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    JumpSimulation reference(hill);
+    run_to_state(reference, JumpState::Outrun);
+    for (int i = 0; i < 2000 && reference.snapshot().position.x < 76; ++i) reference.advance_tick({});
+    REQUIRE(reference.snapshot().position.x >= 76);
+    const auto fall_at = reference.snapshot();
+    double line_x = fall_at.position.x;
+    FallLineStatus expected = FallLineStatus::BeforeOrOn;
+    SECTION("before") { line_x += 0.01; }
+    SECTION("on") {}
+    SECTION("after") { line_x -= 0.01; expected = FallLineStatus::Passed; }
+    hill.reference.emplace().fallLineX = line_x;
+    hill.reference->measurementRangeMeters = ski::sim::hill::MeasurementRange{10, 20};
+    JumpSimulation sim(hill);
+    for (std::uint64_t i = 0; i < fall_at.tick; ++i) sim.advance_tick({.start = true});
+    REQUIRE(sim.snapshot().position == fall_at.position);
+    sim.advance_tick({.balance = 1});
+    REQUIRE(sim.snapshot().state == JumpState::Fall);
+    REQUIRE(sim.fall_line_status() == expected);
+    REQUIRE(sim.landing_result()->style == LandingStyle::Parallel);
+    REQUIRE(sim.landing_result()->inMeasurementRange == true);
+}
+
+TEST_CASE("A fast impact is caught inside the tick even without distance markers", "[phys-05]") {
+    auto hill = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    hill.landing = {{0, -40, 20, 0}, {68, -40, 20, 0}};
+    hill.outrun = {{68, -40, 20, 0}, {95, -40, 20, 0}};
+    hill.measuredMarkers.clear();
+    JumpSimulation sim(hill);
+    run_to_state(sim, JumpState::Fall);
+    REQUIRE(sim.snapshot().state == JumpState::Fall);
+    const auto hit = sim.landing_result().value();
+    REQUIRE(hit.style == LandingStyle::Fall);
+    REQUIRE(hit.normalSpeedMps > 8);
+    REQUIRE(hit.timeSeconds > sim.snapshot().time - fixed_dt);
+    REQUIRE(hit.timeSeconds < sim.snapshot().time);
+    REQUIRE(sim.snapshot().position == hit.position);
+    REQUIRE(hit.position.y == -40);
+    REQUIRE_FALSE(hit.rawDistanceMeters);
+    REQUIRE_FALSE(hit.distanceMeters);
+    REQUIRE(sim.fall_line_status() == FallLineStatus::Unverified);
+}
+
+TEST_CASE("Ground motion follows the profile and brakes before leaving the outrun", "[phys-05]") {
+    const auto hill = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    JumpSimulation sim(hill);
+    run_to_state(sim, JumpState::Landing);
+    unsigned slowing_ticks = 0;
+    for (int i = 0; i < 2000 && !terminal(sim.snapshot().state); ++i) {
+        const auto before = sim.snapshot();
+        sim.advance_tick({});
+        const auto& after = sim.snapshot();
+        REQUIRE(after.position.x >= before.position.x);
+        REQUIRE(after.position.y == sim.profile().sample_height(after.position.x));
+        REQUIRE_THAT(glm::dot(after.velocity, sim.profile().sample_normal(after.position.x)), WithinAbs(0, 1e-10));
+        if (after.position.x >= hill.outrun.front().x && after.velocity.x < before.velocity.x)
+            ++slowing_ticks;
+    }
+    REQUIRE(slowing_ticks > 100);
+    REQUIRE(sim.snapshot().state == JumpState::Finished);
+    REQUIRE_THAT(sim.snapshot().position.x, WithinAbs(hill.outrun.back().x, 1e-8));
+    REQUIRE(sim.snapshot().velocity == glm::dvec3(0));
+}
+
+TEST_CASE("Touchdown distances round down across the half-metre boundary", "[phys-05]") {
+    auto hill = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    JumpSimulation baseline(hill);
+    run_to_state(baseline, JumpState::Landing);
+    const double x = baseline.landing_result().value().position.x;
+    hill.reference.emplace().measurementRangeMeters = ski::sim::hill::MeasurementRange{10.5, 15.0};
+    struct DistanceCase { double raw, awarded; bool in_range; };
+    for (auto [raw, awarded, in_range] : {DistanceCase{10.499999, 10., false}, {10.5, 10.5, true},
+                                          {10.999999, 10.5, true}, {11., 11., true}}) {
+        hill.measuredMarkers = {{x, raw}, {x + 1, raw + 1}};
+        JumpSimulation sim(hill);
+        run_to_state(sim, JumpState::Landing);
+        const auto result = sim.landing_result().value();
+        REQUIRE(result.rawDistanceMeters == raw);
+        REQUIRE(result.distanceMeters == awarded);
+        REQUIRE(result.inMeasurementRange == in_range);
+    }
+}
+
+TEST_CASE("Unsafe ski pitch can cause a fall on a soft impact", "[phys-05]") {
+    JumpSimulation sim(ski::sim::hill::load_hill(SKI_TEST_HILL));
+    run_to_state(sim, JumpState::Flight);
+    for (int i = 0; i < 2000 && !terminal(sim.snapshot().state); ++i) sim.advance_tick({.pitch = 1.0});
+    const auto hit = sim.landing_result().value();
+    REQUIRE(hit.normalSpeedMps < 8);
+    REQUIRE(std::abs(hit.pitchErrorRadians) > .70);
+    REQUIRE(hit.style == LandingStyle::Fall);
+}
 
 static_assert(std::is_const_v<decltype(JumpSnapshot::tick)>);
 static_assert(std::is_const_v<decltype(JumpSnapshot::position)>);
@@ -60,7 +194,7 @@ TEST_CASE("30 60 and 144 FPS produce the same jump and event history", "[phys-01
     for (const int fps : {30, 60, 144}) {
         JumpSimulation simulation(definition);
         const JumpInput input{.start = true, .pitch = .1, .balance = .05};
-        for (int frame = 0; frame < 10 * fps; ++frame)
+        for (int frame = 0; frame < 18 * fps; ++frame)
             simulation.advance_frame(1.0 / fps, input);
         REQUIRE(simulation.snapshot().state == JumpState::Finished);
         REQUIRE(simulation.input_log().size() == simulation.snapshot().tick);
@@ -241,7 +375,7 @@ TEST_CASE("Timing and athlete skill change launch velocity and distance at the s
         run_to_state(sim, JumpState::Landing);
         REQUIRE(sim.snapshot().state == JumpState::Landing);
         return Trial{crossing, takeoff, force, *sim.lip_speed_kmh(),
-                     sim.profile().distance_at_contact(sim.snapshot().position.x)};
+                     sim.landing_result()->rawDistanceMeters.value()};
     };
     const auto coast = run(-1, 70);
     const auto ideal = run(ideal_lead_seconds, 70);

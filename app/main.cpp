@@ -396,6 +396,7 @@ int main(int argc, char** argv) {
         std::cout << "[APP] Vulkan ready — resize the window freely, Esc to quit\n";
 
         bool press_pending = false;
+        bool telemark_pending = false;
         std::string last_title;
         loop.run({
             [&](const ski::platform::InputDelta& input, double) {
@@ -404,6 +405,7 @@ int main(int argc, char** argv) {
                 const bool on_gate = jump->snapshot().state == physics::JumpState::OnGate;
                 const auto& keys = input.current;
                 jump->advance_tick({.start = pressed && on_gate,
+                    .telemark = std::exchange(telemark_pending, false) || keys.pad_b,
                     .pitch = side_camera ? double(keys.key_s - keys.key_w) : 0.0,
                     .balance = side_camera ? double(keys.key_d - keys.key_a) : 0.0,
                     .takeoff = pressed && !on_gate, .skiSpread = double(keys.key_e - keys.key_q)});
@@ -415,20 +417,23 @@ int main(int argc, char** argv) {
                     std::string title = cfg.title + (*easy_mode ? " | Easy | " : " | Hard | ");
                     title += physics::state_name(state);
                     if (state == physics::JumpState::OnGate) title += " | Space: start";
+                    if (state == physics::JumpState::Flight) title += " | T: telemark";
                     if (jump->show_takeoff_cue(*easy_mode)) title += " | TAKE OFF [Space]";
                     else if (*easy_mode) {
                         const double lead = jump->estimated_time_to_lip().value_or(2.0);
                         if (lead < 1.0 && lead > 2.0 * physics::ideal_lead_seconds) title += " | Approach";
                     }
-                    if (physics::terminal(state)) {
-                        if (state == physics::JumpState::Finished && profile.has_distance_calibration()) {
+                    if (const auto& landing = jump->landing_result()) {
+                        title += " | ";
+                        title += physics::landing_name(landing->style);
+                        if (landing->distanceMeters) {
                             std::ostringstream result;
                             result << " | " << std::fixed << std::setprecision(1)
-                                   << profile.distance_at_contact(jump->snapshot().position.x) << " m";
+                                   << *landing->distanceMeters << " m";
                             title += result.str();
                         }
-                        title += " | R: retry";
                     }
+                    if (physics::terminal(state)) title += " | R: retry";
                     if (title != last_title) {
                         win.set_title(title);
                         last_title = std::move(title);
@@ -440,9 +445,11 @@ int main(int argc, char** argv) {
                 const auto& event = *static_cast<const SDL_Event*>(raw);
                 if (!jump || event.type != SDL_EVENT_KEY_DOWN || event.key.repeat) return;
                 if (event.key.scancode == SDL_SCANCODE_SPACE) press_pending = true;
+                if (event.key.scancode == SDL_SCANCODE_T) telemark_pending = true;
                 if (event.key.scancode == SDL_SCANCODE_R) {
                     jump.emplace(definition, jump_config);
                     press_pending = false;
+                    telemark_pending = false;
                 }
             },
             [&](const ski::platform::InputDelta& input, double dt) {

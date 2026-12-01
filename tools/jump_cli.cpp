@@ -23,13 +23,13 @@ int positive_argument(const char* text, const char* name) {
 
 int main(int argc, char** argv) {
     try {
-        if (argc > 7) {
-            std::cerr << "Usage: ski_jump_cli [hill.json] [fps] [seconds] [gate] [coast|ideal|late] [headwind_mps]\n";
+        if (argc > 8) {
+            std::cerr << "Usage: ski_jump_cli [hill.json] [fps] [seconds] [gate] [coast|ideal|late] [headwind_mps] [telemark_tick]\n";
             return 2;
         }
         const std::filesystem::path path = argc >= 2 ? argv[1] : "data/hills/test_hill.json";
         const int fps = argc >= 3 ? positive_argument(argv[2], "fps") : 120;
-        const int seconds = argc >= 4 ? positive_argument(argv[3], "seconds") : 10;
+        const int seconds = argc >= 4 ? positive_argument(argv[3], "seconds") : 18;
         const auto definition = ski::sim::hill::load_hill(path);
         ski::sim::physics::JumpConfig config;
         if (argc >= 5) config.gateNumber = positive_argument(argv[4], "gate");
@@ -46,10 +46,12 @@ int main(int argc, char** argv) {
         if (timing != "coast" && timing != "ideal" && timing != "late")
             throw std::invalid_argument("Takeoff timing must be coast, ideal or late");
         const double lead_target = timing == "late" ? 0.025 : ski::sim::physics::ideal_lead_seconds;
+        const int telemark_tick = argc >= 8 ? positive_argument(argv[7], "telemark_tick") : 0;
         for (std::int64_t frame = 0; frame < static_cast<std::int64_t>(fps) * seconds &&
              !ski::sim::physics::terminal(simulation.snapshot().state); ++frame) {
             const auto lead = simulation.estimated_time_to_lip();
-            simulation.advance_frame(1.0 / fps, {.start = true,
+            simulation.advance_frame(1.0 / fps, {.start = true, .telemark = telemark_tick > 0 &&
+                simulation.snapshot().tick + 1 >= static_cast<std::uint64_t>(telemark_tick),
                 .takeoff = timing != "coast" && lead && *lead <= lead_target});
         }
 
@@ -67,13 +69,20 @@ int main(int argc, char** argv) {
                   << " position=(" << snapshot.position.x << ',' << snapshot.position.y
                   << ',' << snapshot.position.z << ')'
                   << " inputs=" << simulation.input_log().size();
-        const bool missed_surface = snapshot.state == ski::sim::physics::JumpState::Fall &&
-            simulation.events().back().from != ski::sim::physics::JumpState::Landing;
-        if (!missed_surface && simulation.profile().has_distance_calibration() &&
-            snapshot.state != ski::sim::physics::JumpState::Cancelled && simulation.lip_speed_kmh() &&
-            snapshot.position.x >= simulation.profile().landing().min_x() &&
-            snapshot.position.x <= simulation.profile().outrun().max_x())
-            std::cout << " distance=" << simulation.profile().distance_at_contact(snapshot.position.x);
+        if (const auto& landing = simulation.landing_result()) {
+            std::cout << " landing=" << ski::sim::physics::landing_name(landing->style)
+                      << " contact_s=" << landing->timeSeconds << " normal_mps=" << landing->normalSpeedMps
+                      << " pitch_error_rad=" << landing->pitchErrorRadians;
+            if (landing->telemarkLeadSeconds) std::cout << " telemark_lead_ms=" << 1000.0 * *landing->telemarkLeadSeconds;
+            if (landing->distanceMeters) std::cout << " distance=" << *landing->distanceMeters
+                                                   << " raw_distance=" << *landing->rawDistanceMeters;
+            std::cout << " measurement_range=" << (landing->inMeasurementRange ?
+                (*landing->inMeasurementRange ? "inside" : "outside") : "unknown");
+        }
+        using ski::sim::physics::FallLineStatus;
+        const auto line = simulation.fall_line_status();
+        std::cout << " fall_line=" << (line == FallLineStatus::Unverified ? "unverified" :
+            line == FallLineStatus::Passed ? "passed" : "before_or_on");
         std::cout << " gate=" << config.gateNumber;
         if (argc >= 7) std::cout << " headwind_mps=" << -config.windMps.x;
         if (const auto speed = simulation.lip_speed_kmh())

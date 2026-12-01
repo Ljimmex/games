@@ -282,3 +282,16 @@ TEST_CASE("Jumper rig attaches both skis and animates the legs from interpolated
     const auto ski_centre = glm::vec3(air.front().transform[3]);
     REQUIRE(glm::length(ski_centre - glm::vec3(pose.position)) < .4f);
 }
+
+TEST_CASE("Telemark boots move apart around the measured midpoint", "[phys-05]") {
+    using namespace ski::sim::physics;
+    ski::render::SceneData scene;
+    const auto model = ski::scene::add_jumper(scene);
+    const JumpSnapshot snapshot{0, 0, JumpState::Landing, {12, 0, 0}, {}, 0, 0,
+                                {.extension = .45, .footStagger = .30}};
+    const auto parts = ski::scene::pose_jumper(model, snapshot, false);
+    const auto back = parts[1].transform[3].x;
+    const auto front = parts[9].transform[3].x;
+    REQUIRE(std::abs(front - back - .30f) < 1e-5f);
+    REQUIRE(std::abs((front + back) * .5f - snapshot.position.x) < 1e-5);
+}

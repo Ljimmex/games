@@ -1,5 +1,6 @@
 #include "ski_sim/physics/jump_sim.hpp"
 
+#include <glm/geometric.hpp>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -8,6 +9,13 @@ namespace ski::sim::physics {
 
 namespace {
 constexpr double gravity = 9.81;
+constexpr double hard_impact_mps = 8.0;
+constexpr double unsafe_pitch_radians = 0.70;
+constexpr double unsafe_bank_radians = 0.28;
+constexpr double telemark_min_lead = 0.08;
+constexpr double telemark_max_lead = 0.35;
+constexpr double telemark_max_pitch = 0.40;
+constexpr double telemark_max_impact_mps = 6.0;
 void validate_controls(const JumpInput& input) {
     if (!std::isfinite(input.pitch) || !std::isfinite(input.balance) || !std::isfinite(input.skiSpread))
         throw std::invalid_argument("Jump controls must be finite");
@@ -38,8 +46,22 @@ bool terminal(JumpState state) noexcept {
     return state == JumpState::Finished || state == JumpState::Fall || state == JumpState::Cancelled;
 }
 
+std::string_view landing_name(LandingStyle style) noexcept {
+    switch (style) {
+    case LandingStyle::Telemark: return "Telemark";
+    case LandingStyle::Parallel: return "Parallel";
+    case LandingStyle::Fall: return "Fall";
+    }
+    return "Unknown";
+}
+
 JumpSimulation::JumpSimulation(const hill::HillDefinition& definition, JumpConfig config)
     : profile_(definition), config_(config) {
+    if (definition.reference) {
+        fall_line_x_ = definition.reference->fallLineX;
+        measurement_range_ = definition.reference->measurementRangeMeters;
+        if (fall_line_x_) fall_line_status_ = FallLineStatus::BeforeOrOn;
+    }
     if (!std::isfinite(config_.massKg) || config_.massKg <= 0 ||
         !std::isfinite(config_.skiFriction) || config_.skiFriction < 0 ||
         !std::isfinite(config_.dragAreaM2) || config_.dragAreaM2 < 0 ||
@@ -71,7 +93,7 @@ void JumpSimulation::transition(JumpState next) {
     events_.push_back({tick_, JumpEventType::Enter, previous, next});
     state_ = next;
     state_ticks_ = 0;
-    if (next == JumpState::Landing || next == JumpState::Fall || next == JumpState::Cancelled)
+    if (next == JumpState::Finished || next == JumpState::Fall || next == JumpState::Cancelled)
         velocity_ = {0.0, 0.0, 0.0};
 }
 
@@ -95,6 +117,8 @@ void JumpSimulation::update_pose() {
     if (state_ == JumpState::Landing || state_ == JumpState::Outrun || state_ == JumpState::Finished)
         target_extension = 0.45;
     pose_.extension = approach(pose_.extension, target_extension, 5.0, fixed_dt);
+    const bool stagger = state_ == JumpState::Landing && landing_result_->style == LandingStyle::Telemark;
+    pose_.footStagger = approach(pose_.footStagger, stagger ? 0.30 : 0.0, 2.0, fixed_dt);
     if (!airborne) {
         pose_.skiSpread = approach(pose_.skiSpread, 0, 0.8, fixed_dt);
         pose_.bank = approach(pose_.bank, 0, 1.8, fixed_dt);
@@ -152,6 +176,7 @@ void JumpSimulation::advance_inrun() {
 void JumpSimulation::advance_flight(double dt) {
     velocity_ = limit_flight_speed(velocity_);
     const auto relative_velocity = velocity_ - config_.windMps;
+    const auto initial_pose = pose_;
     const double path_pitch = std::atan2(relative_velocity.y, relative_velocity.x);
     const double target_pitch = std::clamp(path_pitch + .28 + .85 * pitch_, -1.50, 1.50);
     pose_.skiPitch = approach(pose_.skiPitch, target_pitch, 1.8, dt);
@@ -164,18 +189,85 @@ void JumpSimulation::advance_flight(double dt) {
     auto acceleration = force / std::max(config_.massKg, std::hypot(force.x, force.y, force.z) / 120.0);
     acceleration.y -= gravity;
     acceleration.z -= 2.5 * velocity_.z;
+    const auto initial_velocity = velocity_;
     velocity_ = limit_flight_speed(velocity_ + acceleration * dt);
     const auto next = position_ + velocity_ * dt;
     if (const auto contact = profile_.sweep_contact(position_, next)) {
         if (state_ == JumpState::Takeoff) transition(JumpState::Flight);
-        position_ = contact->position;
-        transition(JumpState::Landing);
+        const double remaining = (1.0 - contact->fraction) * dt;
+        velocity_ = initial_velocity + contact->fraction * (velocity_ - initial_velocity);
+        pose_.skiPitch = std::lerp(initial_pose.skiPitch, pose_.skiPitch, contact->fraction);
+        pose_.skiSpread = std::lerp(initial_pose.skiSpread, pose_.skiSpread, contact->fraction);
+        pose_.bank = std::lerp(initial_pose.bank, pose_.bank, contact->fraction);
+        touch_down(*contact, tick_ * fixed_dt - remaining);
+        if (state_ == JumpState::Landing) advance_ground(remaining);
     } else {
         position_ = next;
         const double ground_x = std::clamp(next.x, profile_.landing().min_x(), profile_.outrun().max_x());
         if (next.x > profile_.outrun().max_x() || next.y < profile_.sample_height(ground_x))
             transition(JumpState::Fall); // Left the authored surface without a landing contact.
     }
+}
+
+void JumpSimulation::touch_down(const hill::HillContact& contact, double time) {
+    position_ = contact.position;
+    const auto n = contact.normal;
+    const glm::dvec3 tangent{n.y, -n.x, 0};
+    LandingResult result{};
+    result.timeSeconds = time;
+    result.position = position_;
+    result.normalSpeedMps = std::max(0.0, -glm::dot(velocity_, n));
+    result.pitchErrorRadians = pose_.skiPitch - std::atan2(tangent.y, tangent.x);
+    if (telemark_press_time_) result.telemarkLeadSeconds = time - *telemark_press_time_;
+    if (profile_.has_distance_calibration()) {
+        const double distance = profile_.distance_at_contact(position_.x);
+        result.rawDistanceMeters = distance;
+        result.distanceMeters = std::floor(2.0 * distance) / 2.0;
+        if (measurement_range_) {
+            result.inMeasurementRange = *result.distanceMeters >= measurement_range_->minMeters &&
+                                        *result.distanceMeters <= measurement_range_->maxMeters;
+        }
+    }
+    const bool timed = result.telemarkLeadSeconds && *result.telemarkLeadSeconds >= telemark_min_lead &&
+                       *result.telemarkLeadSeconds <= telemark_max_lead;
+    const double pitch_error = std::abs(result.pitchErrorRadians);
+    result.style = LandingStyle::Parallel;
+    if (result.normalSpeedMps > hard_impact_mps || pitch_error > unsafe_pitch_radians ||
+        std::abs(pose_.bank) > unsafe_bank_radians)
+        result.style = LandingStyle::Fall;
+    else if (timed && pitch_error <= telemark_max_pitch && result.normalSpeedMps <= telemark_max_impact_mps)
+        result.style = LandingStyle::Telemark;
+    landing_result_ = result;
+    ground_speed_ = std::max(0.0, glm::dot(velocity_, tangent));
+    velocity_ = tangent * ground_speed_;
+    transition(result.style == LandingStyle::Fall ? JumpState::Fall : JumpState::Landing);
+}
+
+void JumpSimulation::advance_ground(double dt) {
+    // Glide along the surface, then brake to a stop at the end of the outrun.
+    // The verified judging line is independent of this motion.
+    const auto normal = profile_.sample_normal(position_.x);
+    const double room = profile_.outrun().max_x() - position_.x;
+    const double initial_vx = ground_speed_ * normal.y;
+    if (position_.x >= profile_.outrun().min_x() && brake_deceleration_ == 0.0 &&
+        room > 0 && room <= 0.5 * initial_vx * config_.outrunTicks * fixed_dt) {
+        brake_deceleration_ = 0.5 * initial_vx * initial_vx / room;
+    }
+    const double next_vx = std::max(0.0, initial_vx - brake_deceleration_ * dt);
+    const double travel_time = brake_deceleration_ > 0 ? std::min(dt, initial_vx / brake_deceleration_) : dt;
+    const double dx = 0.5 * (initial_vx + next_vx) * travel_time;
+    position_.x = std::min(position_.x + dx, profile_.outrun().max_x());
+    const auto& section = position_.x < profile_.outrun().min_x() ? profile_.landing() : profile_.outrun();
+    const auto point = section.sample(position_.x);
+    position_.y = point.y;
+    const double tangent_length = std::hypot(1.0, point.slope);
+    if (brake_deceleration_ > 0) ground_speed_ = next_vx * tangent_length;
+    if (position_.x >= profile_.outrun().max_x()) ground_speed_ = 0;
+    const double vx = ground_speed_ / tangent_length;
+    velocity_ = {vx, vx * point.slope, 0};
+    if (std::abs(position_.z) > point.width * 0.5) transition(JumpState::Fall);
+    else if (state_ == JumpState::Outrun && ground_speed_ == 0)
+        transition(JumpState::Finished);
 }
 
 void JumpSimulation::advance_tick(const JumpInput& input) {
@@ -196,6 +288,10 @@ void JumpSimulation::advance_tick(const JumpInput& input) {
     if (state_ == JumpState::Inrun && input.takeoff && !takeoff_held_ && !takeoff_press_time_)
         takeoff_press_time_ = (tick_ - 1) * fixed_dt;
     takeoff_held_ = input.takeoff;
+    if ((state_ == JumpState::Flight || state_ == JumpState::Takeoff) &&
+        input.telemark && !telemark_held_ && !telemark_press_time_)
+        telemark_press_time_ = (tick_ - 1) * fixed_dt;
+    telemark_held_ = input.telemark;
     switch (state_) {
     case JumpState::OnGate:
         if (input.start) transition(JumpState::Inrun);
@@ -210,20 +306,21 @@ void JumpSimulation::advance_tick(const JumpInput& input) {
         advance_flight(fixed_dt);
         break;
     case JumpState::Landing:
-        ++state_ticks_;
-        if (std::abs(input.balance) > 0.95)
-            transition(JumpState::Fall);
-        else if (state_ticks_ >= config_.landingTicks)
-            transition(JumpState::Outrun);
-        break;
     case JumpState::Outrun:
-        if (++state_ticks_ >= config_.outrunTicks) transition(JumpState::Finished);
+        if (std::abs(balance_) > 0.95) {
+            transition(JumpState::Fall);
+            break;
+        }
+        if (state_ == JumpState::Landing && ++state_ticks_ >= config_.landingTicks)
+            transition(JumpState::Outrun);
+        advance_ground(fixed_dt);
         break;
     case JumpState::Finished:
     case JumpState::Fall:
     case JumpState::Cancelled:
         break;
     }
+    if (fall_line_x_ && position_.x > *fall_line_x_) fall_line_status_ = FallLineStatus::Passed;
     update_pose();
     publish_snapshot();
 }
@@ -251,7 +348,8 @@ JumpSnapshot JumpSimulation::interpolated(double alpha) const noexcept {
                         {std::lerp(a.pose.extension, b.pose.extension, alpha),
                          std::lerp(a.pose.skiPitch, b.pose.skiPitch, alpha),
                          std::lerp(a.pose.skiSpread, b.pose.skiSpread, alpha),
-                         std::lerp(a.pose.bank, b.pose.bank, alpha)}};
+                         std::lerp(a.pose.bank, b.pose.bank, alpha),
+                         std::lerp(a.pose.footStagger, b.pose.footStagger, alpha)}};
 }
 
 } // namespace ski::sim::physics

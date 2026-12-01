@@ -160,10 +160,11 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Prędkość względem powietrza `u = v − W`, siły nośna i oporu z krzywych zależnych od kąta natarcia i rozstawu nart, grawitacja, ograniczenia i tłumienie balansu bocznego, `safeNormalize` i clamp prędkości.
   - **DoD:** Stabilny lot bez wybuchów numerycznych i `NaN` w skrajnych kątach natarcia.
   - **Weryfikacja:** Windows Debug CTest 3/3, headless 2/2. Testy objęły kąty od −180° do 180°, zerowy i odwrócony przepływ, skrajny wiatr i samoczynny powrót z przechyłu. Zakopane, belka 14: 101,35 m przy wietrze w plecy 3 m/s, 120,77 m w ciszy i 138,42 m pod narty 3 m/s; wszystkie przy 89,708 km/h na progu. Aplikacja 1600 klatek z walidacją synchronizacji bez błędów i bez aktywnych alokacji VMA. [Model i wyniki](docs/physics/jump-simulation.md#aerodynamic-flight-phys-04).
-- [ ] **PHYS-05 — Lądowanie, telemark, upadek i wybieg** `P0` · *Zależy od: PHYS-04*
+- [x] **PHYS-05 — Lądowanie, telemark, upadek i wybieg** `P0` · *Zależy od: PHYS-04*
   - **Zakres:** `swept collision` z profilem zeskoku i interpolacją czasu kontaktu; ocena prędkości normalnej, pochylenia i timingu telemarku (lądowanie telemarkiem, obunóż lub upadek); pomiar odległości z regulaminowym zaokrągleniem; hamowanie na wybiegu.
   - **DoD:** Brak przenikania przez zeskok przy dużych prędkościach; wykrycie linii upadku jako granicy oceny upadku.
   - **Rozszerzenie 1.1:** Udostępnij fakt lądowania, upadku i przekroczenia zweryfikowanej fall line. Brak danych sportowych musi być widoczny dla walidatora rekordów.
+  - **Weryfikacja:** Windows Debug CTest 3/3, headless 2/2. Testy obejmują twarde lądowanie, błędne pochylenie, timing telemarku, zaokrąglenie odległości, hamowanie oraz upadek przed linią, na niej i za nią. Zakopane, belka 14, cisza: 120,765244 m pomiaru i 120,5 m wyniku. [Model lądowania i próba CLI](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
 - [ ] **PHYS-06 — Sterowanie, kamery skoku i debug wykresy** `P0` · *Zależy od: PHYS-05, HILL-05*
   - **Zakres:** Mapowanie wejścia (Spacja: start/wybicie, mysz lub W/S: pochylenie, A/D: balans, przycisk: telemark), reset skoku, kamery (boczna, śledząca, z belki, TV), podstawowe animacje oraz okno Dear ImGui z wykresem `v`, wysokości, kąta natarcia i sił.
   - **DoD:** Gracz potrafi poprawić wynik po kilku próbach; 100 kolejnych skoków bez zawieszenia.

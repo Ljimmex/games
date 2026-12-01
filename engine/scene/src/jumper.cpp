@@ -2,6 +2,7 @@
 #include "mesh_builders.hpp"
 
 #include <glm/ext/matrix_transform.hpp>
+#include <algorithm>
 #include <cmath>
 
 namespace ski::scene {
@@ -20,7 +21,8 @@ std::vector<render::Instance> pose_jumper(const JumperModel& model,
         const sim::physics::JumpSnapshot& snapshot, bool show_cue) {
     using V = glm::vec3;
     const auto& pose = snapshot.pose;
-    const float extension = static_cast<float>(pose.extension);
+    const bool fallen = snapshot.state == sim::physics::JumpState::Fall;
+    const float extension = fallen ? 0.f : static_cast<float>(pose.extension);
     auto root = glm::translate(glm::mat4{1}, V(snapshot.position));
     root = glm::rotate(root, static_cast<float>(pose.skiPitch), V{0, 0, 1});
     root = glm::rotate(root, static_cast<float>(pose.bank), V{1, 0, 0});
@@ -37,14 +39,25 @@ std::vector<render::Instance> pose_jumper(const JumperModel& model,
         return joint + axis * length;
     };
     for (float side : {-1.f, 1.f}) {
-        const V ankle{0, .13, side * .14f};
-        auto ski = glm::translate(root, V{0, .065, ankle.z});
+        const V ankle{side * .5f * static_cast<float>(pose.footStagger), .13, side * .14f};
+        auto ski = glm::translate(root, V{ankle.x, .065, ankle.z});
         ski = glm::rotate(ski, -side * static_cast<float>(pose.skiSpread), V{0, 1, 0});
         box(glm::translate(ski, V{.20, 0, 0}), {2.45, .05, .105}, show_cue ? 3 : 2);
         box(glm::translate(root, ankle), {.29, .14, .12}, 1);
-        const V knee = limb(ankle, .72f + extension * .68f, .43f, .13f, .13f, 1);
-        const V hip = limb(knee, 2.92f - extension * 1.03f, .45f, .16f, .15f, 0);
-        const float torso_angle = .40f + extension * .54f;
+        float shin_angle = .72f + extension * .68f;
+        float thigh_angle = 2.92f - extension * 1.03f;
+        if (ankle.x != 0.f) {
+            // Bend each knee to reach the original hip from the staggered boot.
+            const float dx = .43f * std::cos(shin_angle) + .45f * std::cos(thigh_angle) - ankle.x;
+            const float dy = .43f * std::sin(shin_angle) + .45f * std::sin(thigh_angle);
+            const float length = std::hypot(dx, dy);
+            const float cosine = (length * length + .43f * .43f - .45f * .45f) / (.86f * length);
+            shin_angle = std::atan2(dy, dx) - std::acos(std::clamp(cosine, -1.f, 1.f));
+            thigh_angle = std::atan2(dy - .43f * std::sin(shin_angle), dx - .43f * std::cos(shin_angle));
+        }
+        const V knee = limb(ankle, shin_angle, .43f, .13f, .13f, 1);
+        const V hip = limb(knee, thigh_angle, .45f, .16f, .15f, 0);
+        const float torso_angle = fallen ? -.40f : .40f + extension * .54f;
         const V shoulder = hip + V{std::cos(torso_angle), std::sin(torso_angle), 0} * .54f;
         if (side < 0) {
             V centre = hip;
