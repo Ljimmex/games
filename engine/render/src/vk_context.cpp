@@ -411,7 +411,10 @@ void VkContext::create_logical_device() {
     ci.pQueueCreateInfos       = queue_infos.data();
     ci.enabledExtensionCount   = static_cast<uint32_t>(device_exts.size());
     ci.ppEnabledExtensionNames = device_exts.data();
-    ci.pEnabledFeatures        = nullptr;
+    VkPhysicalDeviceFeatures supported{}, enabled{};
+    vkGetPhysicalDeviceFeatures(gpu, &supported);
+    enabled.samplerAnisotropy = supported.samplerAnisotropy;
+    ci.pEnabledFeatures = &enabled;
 
     VkDevice device = VK_NULL_HANDLE;
     const VkResult result = vkCreateDevice(gpu, &ci, nullptr, &device);

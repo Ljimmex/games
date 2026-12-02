@@ -1,21 +1,68 @@
 #include "ski_scene/hill_scene.hpp"
 #include "mesh_builders.hpp"
+#include "landscape.hpp"
 #include "ski_scene/hill_environment.hpp"
 #include <glm/geometric.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numeric>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 
 namespace ski::scene {
 namespace {
 using namespace sim::hill;
 using namespace detail;
 using V = glm::vec3;
-const V snow{0.83, 0.91, 0.98}, ice{0.38, 0.67, 0.8}, steel{0.09, 0.17, 0.22};
-const V timber{0.44, 0.23, 0.11}, red{0.92, 0.045, 0.05}, blue{0.018, 0.27, 0.76};
+const V snow{.78,.83,.85}, ice{.59,.70,.73}, steel{0.09, 0.17, 0.22};
+const V timber{0.44, 0.23, 0.11}, red{0.92, 0.045, 0.05}, blue{.095,.20,.29};
 const V pine{0.045, 0.22, 0.16}, rock{0.22, 0.31, 0.34};
+const V safety{0.10, 0.58, 0.24};
+
+// 3 x 5 pixel glyphs used by the distance boards. Each row holds three bits,
+// most significant bit on the left.
+std::array<unsigned, 5> glyph(char c) {
+    switch (c) {
+    case '0': return {0b111, 0b101, 0b101, 0b101, 0b111};
+    case '1': return {0b010, 0b110, 0b010, 0b010, 0b111};
+    case '2': return {0b111, 0b001, 0b111, 0b100, 0b111};
+    case '3': return {0b111, 0b001, 0b111, 0b001, 0b111};
+    case '4': return {0b101, 0b101, 0b111, 0b001, 0b001};
+    case '5': return {0b111, 0b100, 0b111, 0b001, 0b111};
+    case '6': return {0b111, 0b100, 0b111, 0b101, 0b111};
+    case '7': return {0b111, 0b001, 0b001, 0b001, 0b001};
+    case '8': return {0b111, 0b101, 0b111, 0b101, 0b111};
+    case '9': return {0b111, 0b101, 0b111, 0b001, 0b111};
+    case 'K': return {0b101, 0b101, 0b110, 0b101, 0b101};
+    case 'H': return {0b101, 0b101, 0b111, 0b101, 0b101};
+    case 'S': return {0b011, 0b100, 0b010, 0b001, 0b110};
+    default: return {0, 0, 0, 0, 0};
+    }
+}
+
+// A small board with readable glyphs facing the default +z side camera.
+void board(MeshData& mesh, V foot, std::string_view text, V ink, float pixel) {
+    const int columns = static_cast<int>(text.size()) * 4 - 1;
+    if (columns <= 0) return;
+    const float width = columns * pixel + 2.f * pixel;
+    const float height = 5.f * pixel + 2.f * pixel;
+    box(mesh, foot + V(0, .4f, 0), {pixel, .8f, pixel}, steel);
+    const V centre = foot + V(0, .8f + height * .5f, 0);
+    box(mesh, centre, {width, height, .1f}, ink);
+    for (int i = 0; i < static_cast<int>(text.size()); ++i) {
+        const auto rows = glyph(text[static_cast<std::size_t>(i)]);
+        for (int row = 0; row < 5; ++row)
+            for (int col = 0; col < 3; ++col) {
+                if (!(rows[row] & (1u << (2 - col)))) continue;
+                const float px = (i * 4 + col - (columns - 1) * .5f) * pixel;
+                const float py = (2 - row) * pixel;
+                box(mesh, centre + V(px, py, .07f), {pixel * .82f, pixel * .82f, .03f}, snow);
+            }
+    }
+}
 
 void tree(MeshData& m, V base, float h) {
     box(m, base, {h * .09f, h * .32f, h * .09f}, timber);
@@ -61,10 +108,10 @@ void longitudinal(MeshData& m, const HermiteSpline& spline, bool inrun) {
                     face(m, pt(a, -drop, za + side * apron), pt(b, -drop, zb + side * apron),
                          pt(b, -3, zb + side * (apron - 1)), pt(a, -3, za + side * (apron - 1)), rock);
                 } else {
-                    double centre = side * std::min(.42, a.width * .22);
-                    double next = side * std::min(.42, b.width * .22);
-                    face(m, pt(a, .035, centre - .1), pt(a, .035, centre + .1), pt(b, .035, next + .1),
-                         pt(b, .035, next - .1), steel);
+                    double centre = side * std::min(.14, a.width * .22);
+                    double next = side * std::min(.14, b.width * .22);
+                    face(m, pt(a, .035, centre - .061), pt(a, .035, centre + .061), pt(b, .035, next + .061),
+                         pt(b, .035, next - .061), ice * .75f);
                 }
             }
             a = b;
@@ -75,22 +122,54 @@ void longitudinal(MeshData& m, const HermiteSpline& spline, bool inrun) {
 // Simple piste signs, readable from the side camera even without a UI overlay.
 void sign(MeshData& mesh, const HillProfile& p, double x, bool hs) {
     const auto at = ground(p, x).sample(x);
-    const V foot = pt(at, -.3, (hs ? -1 : 1) * (at.width * .5 + 1));
-    const V ink = hs ? blue : red;
-    const float pixel = .46f;
-    const float width = (hs ? 8 : 4) * pixel;
-    box(mesh, foot, {.23, 2, .23}, steel);
-    box(mesh, foot + V(0, 1.8, 0), {width + .35f, 6 * pixel, .24}, ink);
-    const std::array<unsigned, 5> rows =
-        hs ? std::array<unsigned, 5>{0x57, 0x54, 0x77, 0x51, 0x57} : std::array<unsigned, 5>{5, 6, 4, 6, 5};
-    const int columns = hs ? 7 : 3;
-    for (int row = 0; row < 5; ++row)
-        for (int col = 0; col < columns; ++col) {
-            if (!(rows[row] & (1u << (columns - 1 - col))))
-                continue;
-            V pos = foot + V((col - (columns - 1) * .5f) * pixel, 1.8f + (4.5f - row) * pixel, .14f);
-            box(mesh, pos, {pixel, pixel, .04}, snow);
-        }
+    const float pixel = .32f;
+    const V foot = pt(at, 0., at.width * .5 + .9);
+    board(mesh, foot, hs ? "HS" : "K", hs ? blue : red, pixel);
+}
+
+// Thin painted ribbon that follows the width of the landing or outrun.
+void snow_line(MeshData& mesh, const HermiteSpline& spline, int side, double inset,
+               float half_width, V color) {
+    const auto row = [&](double x) {
+        const auto point = spline.sample(x);
+        const double z = side * (point.width * .5 - inset);
+        return std::array<V, 2>{V{static_cast<float>(point.x), static_cast<float>(point.y) + .02f,
+                                 static_cast<float>(z - half_width)},
+                                V{static_cast<float>(point.x), static_cast<float>(point.y) + .02f,
+                                 static_cast<float>(z + half_width)}};
+    };
+    const double end = spline.max_x();
+    double x = spline.min_x();
+    auto previous = row(x);
+    while (x < end) {
+        const double next = std::min(x + 1., end);
+        const auto current = row(next);
+        face(mesh, previous[0], previous[1], current[1], current[0], color);
+        previous = current;
+        x = next;
+    }
+}
+
+// Rounded apron that closes the outrun instead of a straight cut.
+void rounded_end(MeshData& mesh, const HillProfile& p) {
+    const auto& outrun = p.outrun();
+    const auto end = outrun.sample(outrun.max_x());
+    const double radius = end.width * .5 + 14.; // cover the full outrun apron
+    const V centre{static_cast<float>(outrun.max_x()), static_cast<float>(end.y) + .02f, 0.f};
+    const auto rim = [&](int i, int segments) {
+        const double angle = 3.14159265358979 * double(i) / segments;
+        return V{static_cast<float>(outrun.max_x() + radius * std::sin(angle)),
+                 static_cast<float>(end.y) + .02f,
+                 static_cast<float>(-radius * std::cos(angle))};
+    };
+    constexpr int segments = 40;
+    constexpr float drop = 2.5f;
+    for (int i = 0; i < segments; ++i) {
+        const V a = rim(i, segments), b = rim(i + 1, segments);
+        tri(mesh, centre, b, a, snow);
+        const V low_a = a - V(0, drop, 0), low_b = b - V(0, drop, 0);
+        face(mesh, a, b, low_b, low_a, rock);
+    }
 }
 
 void tower(MeshData& m, V base, float height) {
@@ -107,10 +186,19 @@ void tower(MeshData& m, V base, float height) {
 void markings(render::SceneData& scene, const HillProfile& profile, const HillLineManager& lines) {
     auto items = lines.render_all();
     for (std::size_t i = 0; i < items.size(); ++i) {
+        const auto& descriptor = lines.descriptors()[i];
         if (profile.has_distance_calibration() && items[i].placement == HillLinePlacement::Ok) {
-            const auto owner = lines.descriptors()[i].owner;
-            if (owner == HillLineOwner::ConstructionPoint || owner == HillLineOwner::HillSize)
+            const auto owner = descriptor.owner;
+            if (owner == HillLineOwner::ConstructionPoint || owner == HillLineOwner::HillSize) {
                 sign(scene.terrain, profile, *items[i].resolved_x, owner == HillLineOwner::HillSize);
+            } else if (owner == HillLineOwner::Distance && descriptor.distance_meters) {
+                const int meters = static_cast<int>(*descriptor.distance_meters + .5);
+                if (meters % 10 == 0 && meters > 0) {
+                    const auto at = ground(profile, *items[i].resolved_x).sample(*items[i].resolved_x);
+                    const V foot = pt(at, 0., at.width * .5 - .4);
+                    board(scene.terrain, foot, std::to_string(meters), blue, .30f);
+                }
+            }
         }
         scene.markings.push_back(std::move(items[i].mesh));
     }
@@ -129,15 +217,26 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
     render::SceneData scene;
     auto& mesh = scene.terrain;
     mesh = tessellate(p);
-    for (auto& vertex : mesh.vertices)
+    for (auto& vertex : mesh.vertices) {
         vertex.color = vertex.position.x < 0 ? ice : snow;
+        vertex.packed_snow = 1.f;
+    }
     longitudinal(mesh, p.inrun(), true);
     longitudinal(mesh, p.landing(), false);
     longitudinal(mesh, p.outrun(), false);
+    rounded_end(mesh, p);
+    for (const int side : {-1, 1}) {
+        snow_line(mesh, p.landing(), side, .9, .12f, safety);
+        snow_line(mesh, p.outrun(), side, .9, .12f, safety);
+    }
     markings(scene, p, lines);
     for (const auto& gate : def.gates) {
         auto at = p.inrun().sample(p.inrun_x_at_s(gate.sInrunMeters));
-        box(mesh, pt(at, .4, 0), {.3, .25, at.width}, timber);
+        box(mesh, pt(at, -.4, -at.width*.5-.16), {.20,.68,.23}, steel);
+        if (gate.number == def.gates.front().number) {
+            auto seat = p.inrun().sample(std::max(p.inrun().min_x(), at.x-.38));
+            box(mesh, pt(seat,.29,0), {.20,.12,at.width}, timber);
+        }
     }
     const auto& in = p.inrun();
     for (double x = in.min_x(); x < in.max_x(); x += 1.25) {
@@ -190,7 +289,9 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
         {{.90f, 1.f, .93f, 1.f}, {.5f, .5f, .5f, .5f}},
     };
     render::InstanceBatch trees;
-    tree(trees.mesh, V(0), 1.f);
+    const bool reference = def.environment && !def.environment->heightmap.empty();
+    if (reference) trees.mesh = make_spruce(false);
+    else tree(trees.mesh, V(0), 1.f);
     const auto environment = make_environment_layout(p);
     for (const auto& placement : scatter_environment_trees(p, environment, seed)) {
         const auto transform = glm::scale(glm::translate(glm::mat4(1.f), V(placement.base)),
@@ -198,6 +299,7 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
         trees.instances.push_back({transform, placement.material});
     }
     scene.instance_batches.push_back(std::move(trees));
+    if (reference) add_landscape(scene, p, def.environment->heightmap, seed);
     return scene;
 }
 } // namespace ski::scene

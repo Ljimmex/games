@@ -2,6 +2,8 @@
 
 #include <glm/ext/matrix_clip_space.hpp>
 
+#include "surface_detail.hpp"
+#include <glm/ext/matrix_transform.hpp>
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -106,18 +108,15 @@ void Renderer::destroy_render_mesh(RenderMesh& mesh) noexcept {
 }
 
 void Renderer::create_material_atlas() {
-    constexpr std::array<std::uint8_t, 16> pixels{
-        255, 255, 255, 255,
-        235, 245, 255, 255,
-        255, 245, 225, 255,
-        230, 255, 235, 255,
-    };
+    const SurfaceDetail texture;
+    const auto& pixels = texture.pixels;
     VkImageCreateInfo image{};
     image.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     image.imageType = VK_IMAGE_TYPE_2D;
     image.format = VK_FORMAT_R8G8B8A8_UNORM;
-    image.extent = {2, 2, 1};
-    image.mipLevels = image.arrayLayers = 1;
+    image.extent = {texture.size, texture.size, 1};
+    image.mipLevels = texture.levels;
+    image.arrayLayers = 1;
     image.samples = VK_SAMPLE_COUNT_1_BIT;
     image.tiling = VK_IMAGE_TILING_OPTIMAL;
     image.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
@@ -146,14 +145,17 @@ void Renderer::create_material_atlas() {
         to_transfer.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         to_transfer.srcQueueFamilyIndex = to_transfer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         to_transfer.image = m_material_atlas;
-        to_transfer.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        to_transfer.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, texture.levels, 0, 1};
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                              0, 0, nullptr, 0, nullptr, 1, &to_transfer);
-        VkBufferImageCopy copy{};
-        copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-        copy.imageExtent = {2, 2, 1};
-        vkCmdCopyBufferToImage(cmd, staging.handle, m_material_atlas,
-                               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+        std::array<VkBufferImageCopy, SurfaceDetail::levels> copies{};
+        for (unsigned mip = 0; mip < copies.size(); ++mip) {
+            copies[mip].bufferOffset = texture.offsets[mip];
+            copies[mip].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, mip, 0, 1};
+            copies[mip].imageExtent = {texture.size >> mip, texture.size >> mip, 1};
+        }
+        vkCmdCopyBufferToImage(cmd, staging.handle, m_material_atlas, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                               static_cast<uint32_t>(copies.size()), copies.data());
         VkImageMemoryBarrier to_sample = to_transfer;
         to_sample.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
         to_sample.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
@@ -179,16 +181,22 @@ void Renderer::create_material_atlas() {
     view.image = m_material_atlas;
     view.viewType = VK_IMAGE_VIEW_TYPE_2D;
     view.format = image.format;
-    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, texture.levels, 0, 1};
     check(vkCreateImageView(m_device, &view, nullptr, &m_material_atlas_view),
           "create material atlas view");
 
     VkSamplerCreateInfo sampler{};
     sampler.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    sampler.magFilter = sampler.minFilter = VK_FILTER_NEAREST;
-    sampler.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
-    sampler.addressModeU = sampler.addressModeV = sampler.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    sampler.minLod = sampler.maxLod = 0.f;
+    sampler.magFilter = sampler.minFilter = VK_FILTER_LINEAR;
+    sampler.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    sampler.addressModeU = sampler.addressModeV = sampler.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    sampler.maxLod = float(texture.levels - 1);
+    VkPhysicalDeviceFeatures supported{};
+    VkPhysicalDeviceProperties props{};
+    vkGetPhysicalDeviceFeatures(m_gpu, &supported);
+    vkGetPhysicalDeviceProperties(m_gpu, &props);
+    sampler.anisotropyEnable = supported.samplerAnisotropy;
+    sampler.maxAnisotropy = std::min(8.f, props.limits.maxSamplerAnisotropy);
     check(vkCreateSampler(m_device, &sampler, nullptr, &m_material_sampler),
           "create material sampler");
 }
@@ -228,11 +236,13 @@ void Renderer::create_mesh_resources() {
         m_instance_meshes.push_back(create_render_mesh(batch.mesh));
     create_material_atlas();
 
-    const std::array<VkDescriptorSetLayoutBinding, 2> bindings{
+    create_shadow();
+    const std::array<VkDescriptorSetLayoutBinding, 3> bindings{
         VkDescriptorSetLayoutBinding{0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1,
-                                     VK_SHADER_STAGE_VERTEX_BIT, nullptr},
+                                     VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
         VkDescriptorSetLayoutBinding{1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
                                      VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+        VkDescriptorSetLayoutBinding{2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
     };
     VkDescriptorSetLayoutCreateInfo layout{};
     layout.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
@@ -243,7 +253,7 @@ void Renderer::create_mesh_resources() {
 
     const std::array<VkDescriptorPoolSize, 2> sizes{
         VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, k_frames_in_flight},
-        VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, k_frames_in_flight},
+        VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2*k_frames_in_flight},
     };
     VkDescriptorPoolCreateInfo pool{};
     pool.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -253,14 +263,14 @@ void Renderer::create_mesh_resources() {
     check(vkCreateDescriptorPool(m_device, &pool, nullptr, &m_descriptor_pool),
           "create mesh descriptor pool");
     for (auto& frame : m_frames) {
-        frame.uniform = create_buffer(sizeof(glm::mat4), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true);
+        frame.uniform = create_buffer(sizeof(SceneUniform), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, true);
         VkDescriptorSetAllocateInfo set{};
         set.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
         set.descriptorPool = m_descriptor_pool;
         set.descriptorSetCount = 1;
         set.pSetLayouts = &m_set_layout;
         check(vkAllocateDescriptorSets(m_device, &set, &frame.descriptor), "allocate mesh descriptor");
-        const VkDescriptorBufferInfo buffer{frame.uniform.handle, 0, sizeof(glm::mat4)};
+        const VkDescriptorBufferInfo buffer{frame.uniform.handle, 0, sizeof(SceneUniform)};
         const VkDescriptorImageInfo atlas{m_material_sampler, m_material_atlas_view,
                                          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
         VkWriteDescriptorSet uniform_write{};
@@ -275,7 +285,11 @@ void Renderer::create_mesh_resources() {
         atlas_write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         atlas_write.pBufferInfo = nullptr;
         atlas_write.pImageInfo = &atlas;
-        const std::array writes{uniform_write, atlas_write};
+        const VkDescriptorImageInfo shadow{m_shadow_sampler,m_shadow_view,VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL};
+        auto shadow_write=atlas_write;
+        shadow_write.dstBinding=2;
+        shadow_write.pImageInfo=&shadow;
+        const std::array writes{uniform_write, atlas_write,shadow_write};
         vkUpdateDescriptorSets(m_device, static_cast<std::uint32_t>(writes.size()), writes.data(), 0, nullptr);
     }
 }
@@ -318,6 +332,9 @@ void Renderer::destroy_mesh_resources() noexcept {
     if (m_descriptor_pool != VK_NULL_HANDLE) vkDestroyDescriptorPool(m_device, m_descriptor_pool, nullptr);
     if (m_set_layout != VK_NULL_HANDLE)
         vkDestroyDescriptorSetLayout(m_device, m_set_layout, nullptr);
+    vkDestroySampler(m_device,m_shadow_sampler,nullptr);
+    vkDestroyImageView(m_device,m_shadow_view,nullptr);
+    if (m_shadow) vmaDestroyImage(m_allocator,m_shadow,m_shadow_memory);
     destroy_material_atlas();
     for (auto& frame : m_frames) {
         destroy_buffer(frame.instances);
@@ -336,11 +353,23 @@ void Renderer::destroy_mesh_resources() noexcept {
 
 void Renderer::update_uniform(Frame& frame) {
     const auto extent = m_swapchain->extent();
-    auto projection = glm::perspectiveRH_ZO(glm::radians(60.f),
-        float(extent.width) / float(extent.height), 0.1f, 500.f);
+    auto projection = glm::perspectiveRH_ZO(glm::radians(48.f),
+        float(extent.width) / float(extent.height), 0.12f, 3200.f);
     projection[1][1] *= -1;
-    const auto mvp = projection * m_view;
-    check(vmaCopyMemoryToAllocation(m_allocator, &mvp, frame.uniform.memory, 0, sizeof(mvp)),
+    SceneUniform u{};
+    u.mvp = projection * m_view;
+    u.inverse_vp = glm::inverse(u.mvp);
+    u.eye = glm::inverse(m_view)[3];
+    u.sun = glm::vec4(glm::normalize(glm::vec3(-.62f,.72f,.33f)), 0.f);
+    const float radius=std::clamp(std::abs(u.eye.z)*1.3f+24.f,36.f,220.f);
+    auto focus=glm::vec3(u.eye)-glm::vec3(glm::inverse(m_view)[2])*std::min(radius*.45f,std::abs(u.eye.z));
+    auto light=glm::lookAtRH(glm::vec3(u.sun)*450.f,glm::vec3(0),glm::vec3(0,1,0));
+    const auto centre=glm::vec3(light*glm::vec4(focus,1));
+    float spacing=2.f*radius/m_shadow_size;
+    auto snapped=glm::round(glm::vec2(centre)/spacing)*spacing;
+    u.light_vp=glm::orthoRH_ZO(snapped.x-radius,snapped.x+radius,snapped.y-radius,snapped.y+radius,
+                               -centre.z-360.f,-centre.z+360.f)*light;
+    check(vmaCopyMemoryToAllocation(m_allocator, &u, frame.uniform.memory, 0, sizeof(u)),
           "update mesh transform");
 }
 

@@ -21,3 +21,6 @@ foreach(hill test_hill training_hill zakopane)
 endforeach()
 file(GENERATE OUTPUT "$<TARGET_FILE_DIR:skoki_app>/hills/environments/zakopane-winter.json"
     INPUT "${PROJECT_SOURCE_DIR}/data/hills/environments/zakopane-winter.json")
+
+configure_file("${PROJECT_SOURCE_DIR}/data/hills/environments/krokiew-dem.png"
+               "${CMAKE_CURRENT_BINARY_DIR}/hills/environments/krokiew-dem.png" COPYONLY)

@@ -25,6 +25,18 @@ inline void face(MeshData& mesh, V a, V b, V c, V d, V color) {
                                              index, index + 2, index + 3});
 }
 
+inline void tri(MeshData& mesh, V a, V b, V c, V color) {
+    const auto cross = glm::cross(b - a, c - a);
+    if (glm::dot(cross, cross) == 0) return;
+    const auto normal = glm::normalize(cross);
+    if (mesh.vertices.size() > UINT32_MAX - 3 || mesh.indices.size() > UINT32_MAX - 3)
+        throw std::length_error("Hill scenery exceeds mesh limits");
+    const auto index = static_cast<std::uint32_t>(mesh.vertices.size());
+    for (const auto position : {a, b, c})
+        mesh.vertices.push_back({position, normal, {}, color});
+    mesh.indices.insert(mesh.indices.end(), {index, index + 1, index + 2});
+}
+
 inline void box(MeshData& mesh, V base, V size, V color) {
     const V x{size.x, 0, 0}, y{0, size.y, 0}, z{0, 0, size.z};
     const V a = base - (x + z) * 0.5f;

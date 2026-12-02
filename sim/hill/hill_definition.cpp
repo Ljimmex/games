@@ -108,6 +108,12 @@ EnvironmentProfile decode_environment(const Json& data) {
     }
     require(value <= UINT32_MAX, "environment seed exceeds the unsigned 32-bit range");
     environment.seed = static_cast<std::uint32_t>(value);
+    if (data.contains("heightmap")) {
+        const std::filesystem::path file(data.at("heightmap").get<std::string>());
+        require(!file.empty() && file == file.filename() && !file.has_root_path() &&
+                file != "." && file != "..", "heightmap must be a local filename");
+        environment.heightmap = file;
+    }
     const auto& prefabs = data.at("prefabs");
     prefabs.at("tree").get_to(environment.treePrefab);
     prefabs.at("tower").get_to(environment.towerPrefab);
@@ -133,6 +139,7 @@ EnvironmentProfile load_environment(const std::filesystem::path& path, const std
     require(input.good(), "Cannot open environment profile: " + path.string());
     try {
         auto environment = decode_environment(Json::parse(input));
+        if (!environment.heightmap.empty()) environment.heightmap = path.parent_path() / environment.heightmap;
         validate_environment(environment, hill_id);
         return environment;
     } catch (const Json::exception& e) {

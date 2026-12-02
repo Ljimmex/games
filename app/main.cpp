@@ -1,3 +1,4 @@
+#include <chrono>
 #include "jump_camera.hpp"
 #include "jump_controls.hpp"
 #include "jump_graphs.hpp"
@@ -132,6 +133,9 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
     const auto original_instances = reload_instances ? scene.instance_batches.front().instances
                                                      : std::vector<ski::render::Instance>{};
     bool expect_single_upload = update_marking && !update_target;
+    using Clock = std::chrono::steady_clock;
+    constexpr int warmup = 120;
+    std::vector<double> frame_times;
     for (int i = 0; i < frame_target; ++i) {
         if (loop.pump_events()) break;
 
@@ -140,6 +144,7 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
             SDL_Delay(16);
             continue;
         }
+        const auto started = Clock::now();
         if (animate) animate();
         if (update_marking) {
             const float shade = (i & 1) ? 0.65f : 1.0f;
@@ -173,6 +178,9 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
         }
         const auto previous_uploads = renderer.marking_upload_count();
         if (!renderer.draw_frame(window_extent(win))) continue;
+        if (i >= warmup) {
+            frame_times.push_back(std::chrono::duration<double, std::milli>(Clock::now() - started).count());
+        }
         if (expect_single_upload && renderer.frames_rendered() > renderer.k_frames_in_flight &&
             renderer.marking_upload_count() != previous_uploads + 1)
             throw std::runtime_error("Expected a single strip upload at frame " + std::to_string(i) +
@@ -189,6 +197,16 @@ int run_frame_smoke(ski::platform::AppLoop& loop,
     renderer.wait_idle();
 
     const std::uint64_t errors = ski::render::validation_error_count();
+    if (!frame_times.empty()) {
+        std::sort(frame_times.begin(), frame_times.end());
+        double total = 0;
+        for (const double ms : frame_times) total += ms;
+        const auto extent = window_extent(loop.window());
+        std::cout << "[GFX] " << extent.width << "x" << extent.height << " samples=" << frame_times.size()
+                  << " FPS=" << 1000. * frame_times.size() / total
+                  << " p50_ms=" << frame_times[frame_times.size()/2]
+                  << " p95_ms=" << frame_times[(frame_times.size()-1)*95/100] << '\n';
+    }
     const auto target = lines.render_line(lines.target_index());
     std::cout << "[VK03] frames rendered=" << renderer.frames_rendered()
               << "  skipped=" << renderer.frames_skipped()
@@ -279,7 +297,10 @@ int main(int argc, char** argv) {
         }
         auto low = scene.terrain.vertices.front().position;
         auto high = low;
-        for (const auto& vertex : scene.terrain.vertices) {
+        // Frame the homologated corridor even when a kilometre-scale DEM is loaded.
+        const auto last = scene.terrain.surfaces.back();
+        for (std::size_t i=0; i<last.first+last.count; ++i) {
+            const auto& vertex=scene.terrain.vertices[scene.terrain.indices[i]];
             low = glm::min(low, vertex.position);
             high = glm::max(high, vertex.position);
         }
@@ -307,6 +328,7 @@ int main(int argc, char** argv) {
             cfg.title += " | Approximate profile";
         cfg.width  = 1280;
         cfg.height = 720;
+        if (SDL_getenv("SKI_GFX_1080P")) { cfg.width = 1920; cfg.height = 1080; }
 
         loop.create_window(cfg);
         loop.window().set_title(cfg.title + (side_camera ? " | Side [C]" : " | Free [C]"));

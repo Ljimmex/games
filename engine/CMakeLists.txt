@@ -30,6 +30,7 @@ add_library(ski_render STATIC
     render/src/vk_context.cpp
     render/src/swapchain.cpp
     render/src/renderer.cpp
+    render/src/shadow.cpp
     render/src/pipeline.cpp
     render/src/render_mesh.cpp
     render/src/vma.cpp
@@ -62,6 +63,7 @@ add_library(ski_scene STATIC
     scene/src/hill_scene.cpp
     scene/src/jumper.cpp
     scene/src/hill_lines.cpp
+    scene/src/landscape.cpp
     scene/src/hill_environment.cpp
 )
 add_library(ski::scene ALIAS ski_scene)
@@ -69,6 +71,7 @@ target_include_directories(ski_scene PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/scene/include
     ${CMAKE_CURRENT_SOURCE_DIR}/render/include
 )
+target_include_directories(ski_scene PRIVATE ${Stb_INCLUDE_DIR})
 target_link_libraries(ski_scene PUBLIC ski::sim)
 ski_apply_project_options(ski_scene)
 

@@ -4,6 +4,7 @@
   "revision": "winter-default.1",
   "units": "m",
   "seed": 2027,
+  "heightmap": "krokiew-dem.png",
   "prefabs": {
     "tree": "tree.pine.snow.v1",
     "tower": "tower.judge.wood.v1",

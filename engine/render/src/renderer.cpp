@@ -250,6 +250,29 @@ bool Renderer::recreate_swapchain(VkExtent2D window_extent) {
     return usable;
 }
 
+void Renderer::draw_geometry(VkCommandBuffer cmd, const Frame& frame, bool shadow) const {
+    vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,shadow ? m_shadow_pipeline : m_pipeline);
+    const VkDeviceSize offset = 0;
+    if (m_mesh.index_count > 0) {
+        vkCmdBindVertexBuffers(cmd, 0, 1, &m_mesh.vertices.handle, &offset);
+        vkCmdBindIndexBuffer(cmd, m_mesh.indices.handle, 0, VK_INDEX_TYPE_UINT32);
+        vkCmdDrawIndexed(cmd, m_mesh.index_count, 1, 0, 0, 0);
+    }
+
+    if (frame.instances.handle != VK_NULL_HANDLE) {
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, shadow ? m_shadow_instance_pipeline : m_instance_pipeline);
+        vkCmdBindVertexBuffers(cmd, 1, 1, &frame.instances.handle, &offset);
+        for (const auto& draw : frame.instance_draws) {
+            const auto& mesh = m_instance_meshes[draw.batch];
+            vkCmdBindVertexBuffers(cmd, 0, 1, &mesh.vertices.handle, &offset);
+            vkCmdBindIndexBuffer(cmd, mesh.indices.handle, 0, VK_INDEX_TYPE_UINT32);
+            vkCmdDrawIndexed(cmd, mesh.index_count, draw.instance_count, 0, 0,
+                             draw.first_instance);
+        }
+    }
+
+}
+
 void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
                             const ClearColor& color) const {
     const VkCommandBufferBeginInfo begin_ci{
@@ -261,6 +284,7 @@ void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
     VkResult result = vkBeginCommandBuffer(cmd, &begin_ci);
     if (result != VK_SUCCESS) throw std::runtime_error(vk_error("vkBeginCommandBuffer", result));
 
+    record_shadow(cmd,m_frames[m_ring.slot()]);
     const VkImage image = m_swapchain->images()[image_index];
 
     VkImageMemoryBarrier2 barrier{};
@@ -338,14 +362,9 @@ void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline_layout,
                             0, 1, &frame.descriptor, 0, nullptr);
-    const VkDeviceSize offset = 0;
-    if (m_mesh.index_count > 0) {
-        vkCmdBindVertexBuffers(cmd, 0, 1, &m_mesh.vertices.handle, &offset);
-        vkCmdBindIndexBuffer(cmd, m_mesh.indices.handle, 0, VK_INDEX_TYPE_UINT32);
-        vkCmdDrawIndexed(cmd, m_mesh.index_count, 1, 0, 0, 0);
-    }
-
+    draw_geometry(cmd, frame, false);
     if (frame.markings.handle != VK_NULL_HANDLE) {
+        const VkDeviceSize offset=0;
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_marking_pipeline);
         vkCmdSetDepthBias(cmd, -1.0f, 0.0f, 0.0f); // One depth unit, independent of slope.
         vkCmdBindVertexBuffers(cmd, 0, 1, &frame.markings.handle, &offset);
@@ -355,17 +374,8 @@ void Renderer::record_frame(VkCommandBuffer cmd, uint32_t image_index,
             vkCmdDrawIndexed(cmd, draw.index_count, 1, draw.first_index, draw.vertex_offset, 0);
     }
 
-    if (frame.instances.handle != VK_NULL_HANDLE) {
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_instance_pipeline);
-        vkCmdBindVertexBuffers(cmd, 1, 1, &frame.instances.handle, &offset);
-        for (const auto& draw : frame.instance_draws) {
-            const auto& mesh = m_instance_meshes[draw.batch];
-            vkCmdBindVertexBuffers(cmd, 0, 1, &mesh.vertices.handle, &offset);
-            vkCmdBindIndexBuffer(cmd, mesh.indices.handle, 0, VK_INDEX_TYPE_UINT32);
-            vkCmdDrawIndexed(cmd, mesh.index_count, draw.instance_count, 0, 0,
-                             draw.first_instance);
-        }
-    }
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_sky_pipeline);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
 
     if (m_overlay) m_overlay(cmd, extent, m_swapchain->format(), m_depth_format);
     vkCmdEndRendering(cmd);

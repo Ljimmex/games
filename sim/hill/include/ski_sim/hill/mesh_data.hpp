@@ -11,6 +11,7 @@ struct MeshVertex {
     glm::vec3 position, normal;
     glm::vec2 uv; // across the full width [0,1], then longitudinal x in metres
     glm::vec3 color{1.f};
+    float packed_snow = 0.f; // Grooming detail in the render material.
 };
 
 enum class Surface { Inrun, Takeoff, Landing, Outrun };

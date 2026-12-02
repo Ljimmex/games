@@ -68,3 +68,5 @@ if(SKI_BUILD_ENGINE)
 
     add_test(NAME ski_render_tests COMMAND ski_render_tests)
 endif()
+
+configure_file(${CMAKE_SOURCE_DIR}/data/hills/environments/krokiew-dem.png environments/krokiew-dem.png COPYONLY)

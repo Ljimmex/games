@@ -60,6 +60,10 @@ public:
     [[nodiscard]] std::size_t instance_batch_count() const noexcept { return m_scene.instance_batches.size(); }
 
 private:
+    struct SceneUniform {
+        glm::mat4 mvp, inverse_vp, light_vp;
+        glm::vec4 eye, sun;
+    };
     struct Buffer {
         VkBuffer handle{};
         VmaAllocation memory{};
@@ -112,7 +116,8 @@ private:
     VkShaderModule m_vert_module     = VK_NULL_HANDLE;
     VkShaderModule m_frag_module     = VK_NULL_HANDLE;
     VkShaderModule m_instance_vert_module = VK_NULL_HANDLE;
-    VkShaderModule m_instance_frag_module = VK_NULL_HANDLE;
+    VkShaderModule m_sky_vert{}, m_sky_frag{};
+    VkPipeline m_sky_pipeline{};
     VkPipelineLayout m_pipeline_layout = VK_NULL_HANDLE;
     VkPipeline       m_pipeline        = VK_NULL_HANDLE;
     VkPipeline       m_marking_pipeline = VK_NULL_HANDLE;
@@ -126,6 +131,17 @@ private:
     std::vector<RenderMesh> m_instance_meshes;
     VkDescriptorSetLayout m_set_layout{};
     VkDescriptorPool m_descriptor_pool{};
+    VkImage m_shadow{};
+    VkImageView m_shadow_view{};
+    VmaAllocation m_shadow_memory{};
+    VkSampler m_shadow_sampler{};
+    VkShaderModule m_shadow_vert{}, m_shadow_instance_vert{};
+    VkPipeline m_shadow_pipeline{}, m_shadow_instance_pipeline{};
+    uint32_t m_shadow_size = 2048;
+    VkFormat m_shadow_format = VK_FORMAT_D16_UNORM;
+    void create_shadow();
+    void record_shadow(VkCommandBuffer cmd, const Frame& frame) const;
+    void draw_geometry(VkCommandBuffer cmd, const Frame& frame, bool shadow) const;
     VkImage m_depth{};
     VkImageView m_depth_view{};
     VmaAllocation m_depth_memory{};

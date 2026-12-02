@@ -26,6 +26,7 @@ struct EnvironmentProfile {
     std::string hillId, revision, units;
     int version = 1;
     std::uint32_t seed = 2027;
+    std::filesystem::path heightmap; // Optional visual DEM, resolved relative to its environment file.
     std::string treePrefab, towerPrefab, standPrefab;
 };
 

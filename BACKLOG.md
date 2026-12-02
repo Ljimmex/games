@@ -663,3 +663,7 @@ Bezpośrednia kolejność zadań do wrzucenia na start do tablicy zadań (odpowi
 8. `SCN-01` — Kamera GLM + input (swobodny ruch).
 9. `HILL-01` — `ski_sim` + `HillDefinition` + walidator JSON w testach bez GPU.
 10. `HILL-03` *(+ `HILL-02`)* — Próbkowanie profilu, `MeshData` i pierwszy render zeskoku.
+
+## Epic Graphics Overhaul
+
+Zakopane HS140 jest pierwszą referencją uproszczonego realizmu. [Audyt](GRAPHICS_AUDIT.md) i [zadania implementacyjne GFX-01–20, zależności, testy i status](docs/graphics/ROADMAP.md) rozwijają dotychczasowe etapy VK, HILL, CONTENT, PHYS i QA.

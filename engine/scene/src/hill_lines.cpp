@@ -167,9 +167,9 @@ HillLineManager::HillLineManager(const sim::hill::HillDefinition& definition,
                                          std::to_string(distance) + " m", distance,
                                          .32f, blue, false));
     descriptors_.push_back(make_line(HillLineOwner::ConstructionPoint, HillLineStyle::ConstructionPoint,
-                                     "K", definition.k, .95f, red, true));
+                                     "K", definition.k, .22f, red, true));
     descriptors_.push_back(make_line(HillLineOwner::HillSize, HillLineStyle::HillSize,
-                                     "HS", definition.hs, .95f, blue, true));
+                                     "HS", definition.hs, .22f, blue, true));
     if (!profile.has_distance_calibration() && !definition.measuredMarkers.empty()) {
         const auto marker = definition.measuredMarkers.front();
         for (const auto owner : {HillLineOwner::ConstructionPoint, HillLineOwner::HillSize}) {
