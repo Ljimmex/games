@@ -78,6 +78,24 @@ TEST_CASE("Held single ski and overlapping takeoff presses select the correct fo
     REQUIRE_FALSE(controls.consume(JumpState::Inrun, {}).takeoff);
 }
 
+TEST_CASE("Click Space and retry move a completed jump to a clean next attempt", "[phys-06]") {
+    for (const auto state : {JumpState::Finished, JumpState::Fall}) {
+        JumpControls controls;
+        controls.button(true, true, 1, state);
+        REQUIRE(controls.consume_next_jump());
+        REQUIRE_FALSE(controls.consume_next_jump());
+        REQUIRE_FALSE(controls.consume(JumpState::OnGate, {}).start);
+        controls.start_or_jump(state);
+        REQUIRE(controls.consume_next_jump());
+        REQUIRE_FALSE(controls.consume(JumpState::OnGate, {}).takeoff);
+    }
+    JumpControls right_click;
+    right_click.button(false, true, 1, JumpState::Finished);
+    REQUIRE(right_click.consume_next_jump());
+    right_click.button(false, false, 2, JumpState::OnGate);
+    REQUIRE_FALSE(right_click.consume(JumpState::OnGate, {}).start);
+}
+
 TEST_CASE("One hundred consecutive jumps restart and reward better takeoff timing", "[phys-06]") {
     const auto hill = ski::sim::hill::load_hill(SKI_TEST_HILL);
     std::optional<JumpSimulation> jump;

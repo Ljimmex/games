@@ -438,10 +438,20 @@ int main(int argc, char** argv) {
         ski::app::JumpControls controls;
         auto* sdl_window = static_cast<SDL_Window*>(win.native_handle());
         std::string last_title;
+        const auto restart_jump = [&] {
+            jump.emplace(definition, jump_config);
+            controls = {};
+            graphs->reset();
+            last_pose_state.reset();
+        };
         loop.run({
             [&](const ski::platform::InputDelta& input, double) {
                 if (!jump) return;
                 auto sampled = controls.consume(jump->snapshot().state, input.current, jump->estimated_time_to_lip());
+                if (controls.consume_next_jump()) {
+                    restart_jump();
+                    return;
+                }
                 if (jump_camera == JumpCamera::Free) sampled.pitch = sampled.balance = 0;
                 step_jump(sampled);
             },
@@ -488,7 +498,7 @@ int main(int argc, char** argv) {
                                 title += " | Jumped from inrun";
                             }
                         }
-                        title += " | R: retry";
+                        title += " | Click / Space / R: next jump";
                     }
                     if (title != last_title) {
                         win.set_title(title);
@@ -527,12 +537,7 @@ int main(int argc, char** argv) {
                     }
                     loop.set_right_drag_capture(jump_camera == JumpCamera::Free);
                 }
-                if (event.key.scancode == SDL_SCANCODE_R) {
-                    jump.emplace(definition, jump_config);
-                    controls = {};
-                    graphs->reset();
-                    last_pose_state.reset();
-                }
+                if (event.key.scancode == SDL_SCANCODE_R) restart_jump();
             },
             [&](const ski::platform::InputDelta& input, double dt) {
                 if (jump) {

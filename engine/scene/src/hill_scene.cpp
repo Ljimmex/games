@@ -145,14 +145,15 @@ void inrun_furniture(MeshData& mesh, const HillProfile& p, const HillDefinition&
     }
     const auto active = def.gates.front();
     const auto at = inrun.sample(p.inrun_x_at_s(active.sInrunMeters));
-    const float half = static_cast<float>(at.width * .5);
+    const auto beam = inrun.sample(std::max(inrun.min_x(), at.x - .35));
+    const float half = static_cast<float>(beam.width * .5);
     for (const int s : {-1, 1}) {
-        const V base = pt(at, 0., s * (half + .12));
+        const V base = pt(beam, 0., s * (half + .12));
         box(mesh, base, {.30, .04, .30}, steel);
         box(mesh, base, {.10, .84, .10}, galv);
     }
-    box(mesh, pt(at, .60, 0.), {.14, .11, 2.f * (half + .14)}, galv);
-    box(mesh, pt(at, .72, 0.), {.09, .13, .30}, steel);
+    box(mesh, pt(beam, .60, 0.), {.14, .11, 2.f * (half + .14)}, galv);
+    box(mesh, pt(beam, .72, 0.), {.09, .13, .30}, steel);
 }
 
 void tree(MeshData& m, V base, float h) {
@@ -193,7 +194,8 @@ void longitudinal(MeshData& m, const HermiteSpline& spline, bool inrun) {
                     face(m, innerA, outerA, outerB, innerB, snow * .84f);
                 else
                     face(m, outerA, innerA, innerB, outerB, snow * .84f);
-                face(m, pt(a, -drop, za), pt(b, -drop, zb), pt(b, .18, zb), pt(a, .18, za),
+                const double rim = inrun ? .035 : .18;
+                face(m, pt(a, -drop, za), pt(b, -drop, zb), pt(b, rim, zb), pt(a, rim, za),
                      inrun ? galv * .68f : blue);
                 if (!inrun) {
                     face(m, pt(a, -drop, za + side * apron), pt(b, -drop, zb + side * apron),

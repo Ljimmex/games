@@ -5,7 +5,7 @@
 
 namespace ski::scene {
 
-// One shared cube mesh, instanced for skis, body segments and helmet.
+// One shared smooth capsule mesh, instanced for skis, body and equipment.
 struct JumperModel {
     std::size_t batch;
     std::uint32_t firstMaterial;

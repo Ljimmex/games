@@ -16,16 +16,19 @@ class JumpControls {
     using State = sim::physics::JumpState;
     using Foot = sim::physics::TakeoffFoot;
     bool left_{}, right_{}, wait_for_release_{};
-    bool start_{}, takeoff_{}, telemark_{}, parallel_{}, reverse_{};
+    bool start_{}, takeoff_{}, telemark_{}, parallel_{}, reverse_{}, next_jump_{};
     std::optional<Foot> mouse_takeoff_;
     int chord_ticks_left_{};
     std::uint64_t first_button_ns_{};
     double mouse_pitch_{};
 public:
     void start_or_jump(State state) {
-        if (state == State::OnGate && !start_) start_ = true;
+        if (sim::physics::terminal(state)) next_jump_ = true;
+        else if (state == State::OnGate && !start_) start_ = true;
         else if (state == State::Inrun || start_) takeoff_ = true;
     }
+
+    [[nodiscard]] bool consume_next_jump() { return std::exchange(next_jump_, false); }
 
     void telemark() { telemark_ = true; reverse_ = false; }
 
@@ -38,6 +41,11 @@ public:
                 wait_for_release_ = false;
                 chord_ticks_left_ = 0;
             }
+            return;
+        }
+        if (sim::physics::terminal(state)) {
+            next_jump_ = true;
+            wait_for_release_ = true;
             return;
         }
         if (wait_for_release_) return;

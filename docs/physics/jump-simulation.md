@@ -50,7 +50,7 @@ When a step reaches the lip, the simulation solves `remaining = (v + a × t) × 
 
 ## Timing the takeoff (PHYS-03)
 
-Start the desktop app with `--easy` or `--hard` to play. Press Space to leave the gate, release it and press it again to take off. R returns the athlete to the gate. C cycles the cameras. Easy mode shows an approach notice, a takeoff prompt in the title and green skis during the timing window. Hard mode uses the same athlete and equations and hides the timing cues. Running without arguments opens the hill viewer.
+Start the desktop app with `--easy` or `--hard` to play. Press Space to leave the gate, release it and press it again to take off. C cycles the cameras. After `Finished` or `Fall`, a left/right click, Space or R creates a clean next attempt at the gate without leaking the confirming input into its start or takeoff. Easy mode shows an approach notice, a takeoff prompt in the title and green skis during the timing window. Hard mode uses the same athlete and equations and hides the timing cues. Running without arguments opens the hill viewer.
 
 The first rising edge of `JumpInput::takeoff` during the inrun is recorded at the beginning of its fixed tick. Holding it through the start gives no impulse. The cue estimates the remaining time from track length and current speed. A press in the final estimated 240 ms prepares a table takeoff. At the lip, the solver uses the actual fractional crossing time to grade that press. Positive error means late. The ideal press leads the lip by 120 ms. Earlier presses launch directly from the inrun as described in PHYS-06.
 
@@ -63,7 +63,7 @@ impulse = (180 + 1.1 × takeoffSkill) × quality  [N·s]
 
 The tunable skill rating ranges from 0 to 100 and defaults to 70. The impulse changes velocity at the lip and the existing integrator advances position through the rest of the tick. The recorded lip speed is measured immediately before the push. `takeoff_result()` exposes the signed timing error and impulse for the recorded attempt.
 
-The render pose follows the simulated ski contact point. At each fixed tick it updates leg extension, ski pitch and the half-angle between each ski and the centreline. The renderer interpolates those values and builds a connected figure with fixed-length shins, thighs, arms, torso, boots, helmet and two 2.45 m skis. A press near the lip starts leg extension. The skis open into a V in flight and close after contact.
+The render pose follows the simulated ski contact point. At each fixed tick it updates leg extension, ski pitch and the half-angle between each ski and the centreline. The renderer interpolates those values and builds a connected figure from a smooth, nondegenerate capsule mesh with fixed-length shins, thighs, arms, torso, boots, bindings, gloves, helmet, goggles and two 2.45 m skis. A press near the lip starts leg extension. The skis open into a V in flight and close after contact.
 
 To reproduce the timing comparison on gate 14 in Zakopane, run the three commands at the same frame rate. The CLI samples the estimated time at each render frame to schedule its simulated button press. At 120 FPS it can issue one input per physics tick.
 

@@ -175,6 +175,9 @@ Naciśnij **T** lub wschodni przycisk pada **80–350 ms przed kontaktem** ze ś
 | Lądowanie | Kliknij LPM lub PPM przed kontaktem, aby wybrać nogę do telemarku. Wciśnij oba jednocześnie, aby lądować obunóż. |
 | Kamery | **1** boczna, **2** śledząca, **3** z belki, **4** TV, **5** swobodna. **C** przełącza kolejno. W kamerze swobodnej mysz steruje widokiem, a Spacja i T obsługują skok. |
 | Analiza i powtórzenie | **F3** pokazuje wykresy prędkości, wysokości nad profilem, kąta natarcia oraz siły nośnej i oporu. **R** ustawia skoczka na belce i czyści wykresy. |
+| Następny skok | Po `Finished` lub `Fall` kliknij **LPM/PPM**, naciśnij **Spację** albo **R**. Nowa próba zaczyna się z czystym inputem na belce. |
+
+Skoczek korzysta z gładkich kapsuł zamiast klockowatych segmentów, z wyraźnymi wiązaniami, butami, rękawicami oraz kaskiem z goglami. Belka startowa znajduje się za sylwetką, a krawędź najazdu nie wystaje nad tor. Zobacz [zawodnika przy belce](docs/graphics/final-gate.jpg), [postawę w locie](docs/graphics/final-flight.jpg) i [całą skocznię](docs/graphics/final-venue.jpg).
 
 Przy bardzo wczesnym odbiciu skoczek odrywa się od torów w miejscu naciśnięcia. Ponowny kontakt z rozbiegiem oznacza upadek. W ostatnich 240 ms przed progiem naciśnięcie rozpoczyna wyprost do wybicia na krawędzi. W trybie łatwym po zakończeniu próby zobaczysz, o ile przyspieszyć lub opóźnić następne wybicie. [Opis symulacji i telemetrii](docs/physics/jump-simulation.md#jump-controls-cameras-and-telemetry-phys-06).
 

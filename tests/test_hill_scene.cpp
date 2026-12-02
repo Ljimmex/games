@@ -2,6 +2,8 @@
 #include "ski_scene/jumper.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <algorithm>
+#include <cmath>
+#include <glm/geometric.hpp>
 
 namespace {
 
@@ -260,9 +262,19 @@ TEST_CASE("Jumper rig attaches both skis and animates the legs from interpolated
     JumpSimulation sim(ski::sim::hill::load_hill(SKI_TEST_HILL));
     ski::render::SceneData scene;
     const auto model = ski::scene::add_jumper(scene);
+    const auto& mesh = scene.instance_batches[model.batch].mesh;
+    REQUIRE(mesh.indices.size() % 3 == 0);
+    for (const auto& vertex : mesh.vertices)
+        REQUIRE(std::abs(glm::length(vertex.normal) - 1.f) < 1e-5f);
+    for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
+        const auto a = mesh.vertices[mesh.indices[i]].position;
+        const auto b = mesh.vertices[mesh.indices[i + 1]].position;
+        const auto c = mesh.vertices[mesh.indices[i + 2]].position;
+        REQUIRE(glm::length(glm::cross(b - a, c - a)) > 1e-8f);
+    }
     const auto gate = ski::scene::pose_jumper(model, sim.snapshot(), false);
     const auto cue = ski::scene::pose_jumper(model, sim.snapshot(), true);
-    REQUIRE(gate.size() == 14);
+    REQUIRE(gate.size() == 21);
     REQUIRE(cue.front().material != gate.front().material);
     REQUIRE(cue.front().transform == gate.front().transform);
     for (int i = 0; i < 2000 && !sim.lip_speed_kmh(); ++i) {
@@ -276,7 +288,8 @@ TEST_CASE("Jumper rig attaches both skis and animates the legs from interpolated
     const auto air = ski::scene::pose_jumper(model, pose, false);
     REQUIRE(air.size() == gate.size());
     // Each ski keeps its 2.45 m length while opening symmetrically in flight.
-    REQUIRE(std::abs(glm::length(glm::vec3(air.front().transform[0])) - 2.45f) < .001f);
+    // The capsule mesh spans two units along x, hence the factor of two.
+    REQUIRE(std::abs(glm::length(glm::vec3(air.front().transform[0])) * 2.f - 2.45f) < .001f);
     REQUIRE(air.front().transform[0].z < 0);
     REQUIRE(air[8].transform[0].z > 0);
     const auto ski_centre = glm::vec3(air.front().transform[3]);
