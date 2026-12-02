@@ -19,6 +19,7 @@ using namespace detail;
 using V = glm::vec3;
 const V snow{.78,.83,.85}, ice{.59,.70,.73}, steel{0.09, 0.17, 0.22};
 const V galv{0.68, 0.72, 0.76};
+const V sign_blue{0.09, 0.34, 0.72};
 const V timber{0.44, 0.23, 0.11}, red{0.92, 0.045, 0.05}, blue{.095,.20,.29};
 const V pine{0.045, 0.22, 0.16}, rock{0.22, 0.31, 0.34};
 const V safety{0.10, 0.58, 0.24};
@@ -65,7 +66,7 @@ void board(MeshData& mesh, V foot, std::string_view text, V ink, float pixel) {
         for (int row = 0; row < 5; ++row)
             for (int col = 0; col < 3; ++col) {
                 if (!(rows[row] & (1u << (2 - col)))) continue;
-                const float px = ((columns - 1) * .5f - (i * 4 + col)) * pixel;
+                const float px = ((i * 4 + col) - (columns - 1) * .5f) * pixel;
                 const float py = (2 - row) * pixel;
                 box(mesh, centre + V(px, py, .07f), {pixel * .82f, pixel * .82f, .03f}, snow);
             }
@@ -81,7 +82,7 @@ void flat_text(MeshData& mesh, V centre, std::string_view text, V ink, float pix
         for (int row = 0; row < 5; ++row)
             for (int col = 0; col < 3; ++col) {
                 if (!(rows[row] & (1u << (2 - col)))) continue;
-                const float px = ((columns - 1) * .5f - (i * 4 + col)) * pixel;
+                const float px = ((i * 4 + col) - (columns - 1) * .5f) * pixel;
                 const float py = (2 - row) * pixel;
                 box(mesh, centre + V(px, py, z), {pixel * .84f, pixel * .84f, .03f}, ink);
             }
@@ -89,81 +90,69 @@ void flat_text(MeshData& mesh, V centre, std::string_view text, V ink, float pix
 }
 
 // Small numbered plate mounted on the inrun edge, facing the side camera.
-void gate_plate(MeshData& mesh, V foot, int number, V ink, V background, float pixel) {
+void gate_plate(MeshData& mesh, V foot, int number, float pixel) {
     const std::string text = std::to_string(number);
-    const int columns = static_cast<int>(text.size()) * 4 - 1;
-    const float width = columns * pixel + 2.f * pixel;
-    const float height = 5.f * pixel + 2.f * pixel;
-    const V centre = foot + V(0, height * .5f, 0);
-    box(mesh, centre, {width, height, .07f}, background);
-    flat_text(mesh, centre + V(0, 0, .06f), text, ink, pixel, 0.f);
+    const float width = 7.f * pixel + .8f * pixel;
+    const float height = 5.f * pixel + .8f * pixel;
+    box(mesh, foot - V(0, .04f, 0), {width + .08f, height + .08f, .05f}, snow);
+    box(mesh, foot + V(0, 0, .02f), {width, height, .04f}, sign_blue);
+    flat_text(mesh, foot + V(0, height * .5f, .06f), text, snow, pixel, 0.f);
 }
 
-// Start banner standing behind the active gate on the left side.
+// Start banner centred behind the active gate, above the jumper.
 void start_banner(MeshData& mesh, const HillProfile& p, const HillDefinition& def) {
     const auto& inrun = p.inrun();
-    const double x = std::clamp(p.inrun_x_at_s(def.gates.front().sInrunMeters) - 2.4,
-                                inrun.min_x(), inrun.max_x());
-    const auto at = inrun.sample(x);
-    const V base = pt(at, 0., -(at.width * .5 + 2.2));
-    for (const double dx : {-1.7, 1.7})
-        box(mesh, base + V(static_cast<float>(dx), 1.0f, 0), {.10, 6.0, .10}, galv);
-    const V centre = base + V(0, 2.7f, 0);
-    box(mesh, centre, {4.0, 1.40, .10}, snow);
-    box(mesh, centre + V(0, .60f, .06f), {3.9, .22, .05}, blue);
-    flat_text(mesh, centre + V(0, -.06f, .10f), "ZAKOPANE", blue, .11f, 0.f);
+    const auto at = inrun.sample(p.inrun_x_at_s(def.gates.front().sInrunMeters));
+    const V base = pt(at, 0., -(at.width * .5 + 3.4));
+    for (const double dx : {-1.25, 1.25})
+        box(mesh, base + V(static_cast<float>(dx), 0, 0), {.09, 2.8, .09}, galv);
+    const V foot = base + V(0, 2.0f, 0);
+    box(mesh, foot, {2.60, .80, .10}, snow);
+    box(mesh, foot + V(0, .58f, .06f), {2.50, .11, .04}, sign_blue);
+    flat_text(mesh, base + V(0, 2.40f, .10f), "ZAKOPANE", sign_blue, .075f, 0.f);
 }
 
-// DSJ4-style inrun furniture: numbered gate plates, the release beam at the
-// active gate, and a snow-covered boardwalk with posts and rails.
+// DSJ4-style inrun: boardwalk and railing on the left, numbered gate plates
+// mounted on the rail and the release beam at the active gate.
 void inrun_furniture(MeshData& mesh, const HillProfile& p, const HillDefinition& def) {
     const auto& inrun = p.inrun();
+    constexpr double inner = .55, outer = 1.75;
+    for (double x = inrun.min_x(); x < inrun.max_x();) {
+        const double next = std::min(x + 2.5, inrun.max_x());
+        const auto a = inrun.sample(x), b = inrun.sample(next);
+        const double ia = -(a.width * .5 + inner), oa = -(a.width * .5 + outer);
+        const double ib = -(b.width * .5 + inner), ob = -(b.width * .5 + outer);
+        face(mesh, pt(a, -.55, ia), pt(a, -.55, oa), pt(b, -.55, ob), pt(b, -.55, ib), timber);
+        face(mesh, pt(a, -.55, oa), pt(b, -.55, ob), pt(b, -.97, ob), pt(a, -.97, oa), snow * .8f);
+        x = next;
+    }
+    for (double x = inrun.min_x(); x <= inrun.max_x(); x += 2.5) {
+        const auto point = inrun.sample(x);
+        box(mesh, pt(point, -.58, -(point.width * .5 + outer - .05)), {.08, 1.60, .08}, galv);
+    }
+    for (double x = inrun.min_x(); x < inrun.max_x();) {
+        const double next = std::min(x + 2.5, inrun.max_x());
+        const auto a = inrun.sample(x), b = inrun.sample(next);
+        const double za = -(a.width * .5 + outer - .05), zb = -(b.width * .5 + outer - .05);
+        for (const double y : {.55, 1.02})
+            face(mesh, pt(a, y - .045, za), pt(a, y + .045, za),
+                 pt(b, y + .045, zb), pt(b, y - .045, zb), snow);
+        x = next;
+    }
     for (const auto& gate : def.gates) {
         const auto at = inrun.sample(p.inrun_x_at_s(gate.sInrunMeters));
-        const float half = static_cast<float>(at.width * .5);
-        const V post = pt(at, -.55, -(half + .55));
-        box(mesh, post + V(0, .60, 0), {.07, 1.20, .07}, galv);
-        gate_plate(mesh, post + V(0, 1.15, 0), gate.number, snow, blue, .06f);
+        gate_plate(mesh, pt(at, .98, -(at.width * .5 + outer - .02)), gate.number, .062f);
     }
     const auto active = def.gates.front();
     const auto at = inrun.sample(p.inrun_x_at_s(active.sInrunMeters));
     const float half = static_cast<float>(at.width * .5);
-    for (const int side : {-1, 1}) {
-        const V base = pt(at, 0., side * (half + .14));
-        box(mesh, base + V(0, .02, 0), {.36, .05, .36}, steel);
-        box(mesh, base + V(0, .50, 0), {.13, 1.00, .13}, galv);
-        box(mesh, base + V(0, .58, 0), {.18, .16, .18}, timber);
+    for (const int s : {-1, 1}) {
+        const V base = pt(at, 0., s * (half + .12));
+        box(mesh, base, {.30, .04, .30}, steel);
+        box(mesh, base, {.10, .84, .10}, galv);
     }
-    box(mesh, pt(at, .58, 0.), {.16, .13, 2.f * (half + .16)}, galv);
-    box(mesh, pt(at, .72, 0.), {.10, .16, .40}, timber);
-    for (const int side : {-1}) {
-        constexpr double inner = .55, outer = 1.75;
-        for (double x = inrun.min_x(); x < inrun.max_x();) {
-            const double next = std::min(x + 2.5, inrun.max_x());
-            const auto a = inrun.sample(x), b = inrun.sample(next);
-            const double ia = side * (a.width * .5 + inner), oa = side * (a.width * .5 + outer);
-            const double ib = side * (b.width * .5 + inner), ob = side * (b.width * .5 + outer);
-            face(mesh, pt(a, -.55, ia), pt(a, -.55, oa), pt(b, -.55, ob), pt(b, -.55, ib), timber);
-            face(mesh, pt(a, -.55, oa), pt(b, -.55, ob), pt(b, -.97, ob), pt(a, -.97, oa), timber);
-            x = next;
-        }
-        for (double x = inrun.min_x(); x <= inrun.max_x(); x += 2.5) {
-            const auto point = inrun.sample(x);
-            const double z = side * (point.width * .5 + outer - .05);
-            box(mesh, pt(point, .22, z), {.07, 1.60, .07}, galv);
-        }
-        for (double x = inrun.min_x(); x < inrun.max_x();) {
-            const double next = std::min(x + 2.5, inrun.max_x());
-            const auto a = inrun.sample(x), b = inrun.sample(next);
-            const double za = side * (a.width * .5 + outer - .05), zb = side * (b.width * .5 + outer - .05);
-            for (const double y : {.55, 1.0}) {
-                const V al = pt(a, y - .03, za), ah = pt(a, y + .03, za);
-                const V bl = pt(b, y - .03, zb), bh = pt(b, y + .03, zb);
-                face(mesh, ah, al, bl, bh, galv);
-            }
-            x = next;
-        }
-    }
+    box(mesh, pt(at, .60, 0.), {.14, .11, 2.f * (half + .14)}, galv);
+    box(mesh, pt(at, .72, 0.), {.09, .13, .30}, steel);
 }
 
 void tree(MeshData& m, V base, float h) {
@@ -205,7 +194,7 @@ void longitudinal(MeshData& m, const HermiteSpline& spline, bool inrun) {
                 else
                     face(m, outerA, innerA, innerB, outerB, snow * .84f);
                 face(m, pt(a, -drop, za), pt(b, -drop, zb), pt(b, .18, zb), pt(a, .18, za),
-                     inrun ? steel : blue);
+                     inrun ? galv * .68f : blue);
                 if (!inrun) {
                     face(m, pt(a, -drop, za + side * apron), pt(b, -drop, zb + side * apron),
                          pt(b, -3, zb + side * (apron - 1)), pt(a, -3, za + side * (apron - 1)), rock);
@@ -387,7 +376,7 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
         const double h = at.y - foothill(x);
         if (h > 0)
             for (int side : {-1, 1})
-                box(mesh, {x, foothill(x), side * at.width * .42}, {.48, h, .48}, steel);
+                box(mesh, {x, foothill(x), side * at.width * .42}, {.48, h, .48}, galv * .72f);
     }
     const auto& landing = p.landing();
     // Safety net, with upright posts and crossed strands on the far side.
