@@ -419,7 +419,7 @@ int main(int argc, char** argv) {
         loop.run({
             [&](const ski::platform::InputDelta& input, double) {
                 if (!jump) return;
-                auto sampled = controls.consume(jump->snapshot().state, input.current);
+                auto sampled = controls.consume(jump->snapshot().state, input.current, jump->estimated_time_to_lip());
                 if (jump_camera == JumpCamera::Free) sampled.pitch = sampled.balance = 0;
                 step_jump(sampled);
             },
@@ -434,8 +434,13 @@ int main(int argc, char** argv) {
                     title += ski::app::camera_names[static_cast<size_t>(jump_camera)];
                     title += " [1-5] | Graphs [F3]";
                     if (state == physics::JumpState::OnGate) title += free_jump_view ? " | Space: start" : " | Click / Space: start";
-                    if (state == physics::JumpState::Inrun) title += free_jump_view ? " | Space: jump" : " | L+R: jump";
+                    if (state == physics::JumpState::Inrun) title += free_jump_view ? " | Space: jump" : " | L / R: one ski | L+R: both";
                     if (state == physics::JumpState::Flight) title += free_jump_view ? " | T: telemark" : " | Mouse: pitch | L/R: telemark";
+                    if (*easy_mode && jump->takeoff_result()) {
+                        const auto foot = jump->takeoff_result()->foot;
+                        if (foot == physics::TakeoffFoot::Left) title += " | Left ski";
+                        if (foot == physics::TakeoffFoot::Right) title += " | Right ski";
+                    }
                     if (jump->show_takeoff_cue(*easy_mode)) title += free_jump_view ? " | TAKE OFF [Space]" : " | TAKE OFF [L+R]";
                     else if (*easy_mode) {
                         const double lead = jump->estimated_time_to_lip().value_or(2.0);

@@ -295,3 +295,19 @@ TEST_CASE("Telemark boots move apart around the measured midpoint", "[phys-05]")
     REQUIRE(std::abs(front - back - .30f) < 1e-5f);
     REQUIRE(std::abs((front + back) * .5f - snapshot.position.x) < 1e-5);
 }
+
+TEST_CASE("Forward flight posture brings head and hips closer to the skis", "[phys-06]") {
+    using namespace ski::sim::physics;
+    ski::render::SceneData scene;
+    const auto model = ski::scene::add_jumper(scene);
+    const auto rig = [&](double pitch) {
+        return ski::scene::pose_jumper(model,
+            JumpSnapshot{1, 0, JumpState::Flight, {}, {25, 0, 0}, pitch, 0, {.extension = 1}}, false);
+    };
+    const auto forward = rig(-1), upright = rig(1);
+    REQUIRE(forward[0].transform == upright[0].transform);
+    REQUIRE(forward[1].transform == upright[1].transform);
+    REQUIRE(forward[4].transform[3].y < upright[4].transform[3].y - .4f);
+    REQUIRE(forward[5].transform[3].y < upright[5].transform[3].y - .6f);
+    REQUIRE(forward[5].transform[3].x > upright[5].transform[3].x + .6f);
+}

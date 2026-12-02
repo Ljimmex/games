@@ -173,10 +173,17 @@ void JumpSimulation::advance_inrun() {
 }
 
 void JumpSimulation::apply_takeoff(double slope, double quality, std::optional<double> timing_error) {
-    const double impulse = (180.0 + 1.1 * config_.takeoffSkill) * quality;
-    takeoff_result_ = TakeoffResult{timing_error, impulse};
-    const double vy = std::min(max_flight_speed, impulse / config_.massKg) / std::hypot(1.0, slope);
-    velocity_ += glm::dvec3{-slope * vy, vy, 0.0};
+    const bool single = takeoff_foot_ != TakeoffFoot::Both;
+    const double impulse = (180.0 + 1.1 * config_.takeoffSkill) * quality * (single ? .70 : 1.0);
+    takeoff_result_ = TakeoffResult{timing_error, impulse, takeoff_foot_};
+    const double side = takeoff_foot_ == TakeoffFoot::Left ? -1.0 : 1.0;
+    // Tilt the push towards the loaded ski. Positive z is the jumper's right.
+    const double tilt = single ? side * .30 : 0.;
+    const double speed = std::min(max_flight_speed, impulse / config_.massKg);
+    const double vy = speed * std::cos(tilt) / std::hypot(1.0, slope);
+    velocity_ += glm::dvec3{-slope * vy, vy, speed * std::sin(tilt)};
+    takeoff_bank_bias_ = single ? side * .22 * quality : 0.;
+    pose_.bank = takeoff_bank_bias_;
 }
 
 void JumpSimulation::advance_flight(double dt) {
@@ -187,7 +194,9 @@ void JumpSimulation::advance_flight(double dt) {
     const double target_pitch = std::clamp(path_pitch + .28 + .85 * pitch_, -1.50, 1.50);
     pose_.skiPitch = approach(pose_.skiPitch, target_pitch, 1.8, dt);
     pose_.skiSpread = approach(pose_.skiSpread, .5 * max_ski_spread * (1.0 + spread_input_), .8, dt);
-    pose_.bank = std::lerp(pose_.bank, max_bank * balance_, -std::expm1(-5.0 * dt));
+    const double target_bank = std::clamp(max_bank * balance_ + takeoff_bank_bias_, -max_bank, max_bank);
+    pose_.bank = std::lerp(pose_.bank, target_bank, -std::expm1(-5.0 * dt));
+    takeoff_bank_bias_ *= std::exp(-1.25 * dt);
 
     flight_loads_ = flight_loads(relative_velocity, pose_.skiPitch, pose_.skiSpread, pose_.bank);
     const auto force = flight_loads_.lift + flight_loads_.drag;
@@ -307,8 +316,10 @@ void JumpSimulation::advance_tick(const JumpInput& input) {
     }
 
     const bool attempt = state_ == JumpState::Inrun && input.takeoff && !takeoff_held_ && !takeoff_press_time_;
-    if (attempt)
+    if (attempt) {
         takeoff_press_time_ = (tick_ - 1) * fixed_dt;
+        takeoff_foot_ = input.takeoffFoot;
+    }
     takeoff_held_ = input.takeoff;
     if (state_ == JumpState::Flight || state_ == JumpState::Takeoff) {
         parallel_landing_ |= input.parallelLanding;

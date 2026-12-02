@@ -25,9 +25,19 @@ std::vector<render::Instance> pose_jumper(const JumperModel& model,
     const bool flying = snapshot.state == sim::physics::JumpState::Takeoff ||
                         snapshot.state == sim::physics::JumpState::Flight;
     const float extension = fallen ? 0.f : static_cast<float>(pose.extension);
-    const float flight_lean = flying ? .25f * static_cast<float>(snapshot.pitch) : 0.f;
-    const float torso_angle = fallen ? -.40f : .40f + extension * .54f + flight_lean;
+    // Angles in the ski frame. Extend from the crouch into a forward lean
+    // at the ankles and hips, keeping each limb attached at its joint.
+    const float upright = .5f * (1.f + static_cast<float>(snapshot.pitch));
+    const float shin_target = flying ? std::lerp(.40f, 1.40f, upright) : 1.40f;
+    const float thigh_target = flying ? std::lerp(.35f, 1.89f, upright) : 1.89f;
+    const float torso_target = flying ? std::lerp(.08f, 1.20f, upright) : .94f;
+    const float torso_angle = fallen ? -.40f : std::lerp(.40f, torso_target, extension);
     auto root = glm::translate(glm::mat4{1}, V(snapshot.position));
+    if (flying) {
+        const auto& v = snapshot.velocity;
+        const float heading = static_cast<float>(std::atan2(-v.z, std::max(1.0, v.x)));
+        root = glm::rotate(root, heading, V{0, 1, 0});
+    }
     root = glm::rotate(root, static_cast<float>(pose.skiPitch), V{0, 0, 1});
     root = glm::rotate(root, static_cast<float>(pose.bank), V{1, 0, 0});
     std::vector<render::Instance> parts;
@@ -48,8 +58,8 @@ std::vector<render::Instance> pose_jumper(const JumperModel& model,
         ski = glm::rotate(ski, -side * static_cast<float>(pose.skiSpread), V{0, 1, 0});
         box(glm::translate(ski, V{.20, 0, 0}), {2.45, .05, .105}, show_cue ? 3 : 2);
         box(glm::translate(root, ankle), {.29, .14, .12}, 1);
-        float shin_angle = .72f + extension * .68f;
-        float thigh_angle = 2.92f - extension * 1.03f;
+        float shin_angle = std::lerp(.72f, shin_target, extension);
+        float thigh_angle = std::lerp(2.92f, thigh_target, extension);
         if (ankle.x != 0.f) {
             // Bend each knee to reach the original hip from the staggered boot.
             const float dx = .43f * std::cos(shin_angle) + .45f * std::cos(thigh_angle) - ankle.x;

@@ -13,8 +13,14 @@ TEST_CASE("Mouse clicks survive short frames and a held takeoff cannot arm landi
     controls.button(true, true, 0, JumpState::OnGate);
     controls.button(false, true, 1, JumpState::OnGate);
     REQUIRE(controls.consume(JumpState::OnGate, {}).start);
-    REQUIRE(controls.consume(JumpState::Inrun, {}).takeoff);
     REQUIRE_FALSE(controls.consume(JumpState::Inrun, {}).takeoff);
+    controls.button(true, false, 2, JumpState::Inrun);
+    controls.button(false, false, 3, JumpState::Inrun);
+    controls.button(true, true, 4, JumpState::Inrun);
+    controls.button(false, true, 5, JumpState::Inrun);
+    const auto takeoff = controls.consume(JumpState::Inrun, {});
+    REQUIRE(takeoff.takeoff);
+    REQUIRE(takeoff.takeoffFoot == TakeoffFoot::Both);
     controls.button(true, false, 10, JumpState::Flight);
     controls.button(true, true, 20, JumpState::Flight);
     REQUIRE_FALSE(controls.consume(JumpState::Flight, {}).telemark);
@@ -28,10 +34,48 @@ TEST_CASE("Mouse clicks survive short frames and a held takeoff cannot arm landi
     REQUIRE(controls.consume(JumpState::Flight, {}).parallelLanding);
     controls.motion(45);
     const double pitch = controls.consume(JumpState::Flight, {}).pitch;
-    REQUIRE(pitch < 0);
+    REQUIRE(pitch > 0);
     REQUIRE(controls.consume(JumpState::Flight, {}).pitch == pitch);
     controls.motion(-45);
     REQUIRE(std::abs(controls.consume(JumpState::Flight, {}).pitch) < 1e-10);
+}
+
+TEST_CASE("A gate chord straddling a fixed update only releases the gate", "[phys-06]") {
+    JumpControls controls;
+    for (bool left_first : {true, false}) {
+        controls.button(left_first, true, 1, JumpState::OnGate);
+        REQUIRE(controls.consume(JumpState::OnGate, {}).start);
+        controls.button(!left_first, true, 2, JumpState::Inrun);
+        controls.button(left_first, false, 3, JumpState::Inrun);
+        for (int tick = 0; tick < 5; ++tick) REQUIRE_FALSE(controls.consume(JumpState::Inrun, {}).takeoff);
+        controls.button(!left_first, false, 4, JumpState::Inrun);
+        controls.button(left_first, true, 5, JumpState::Inrun);
+        controls.button(left_first, false, 6, JumpState::Inrun);
+        auto tap = controls.consume(JumpState::Inrun, {});
+        REQUIRE(tap.takeoff);
+        REQUIRE(tap.takeoffFoot == (left_first ? TakeoffFoot::Left : TakeoffFoot::Right));
+    }
+}
+
+TEST_CASE("Held single ski and overlapping takeoff presses select the correct foot", "[phys-06]") {
+    JumpControls controls;
+    controls.button(false, true, 0, JumpState::Inrun);
+    TakeoffFoot expected = TakeoffFoot::Right;
+    std::optional<double> lead;
+    SECTION("single press commits before the lip") {
+        REQUIRE_FALSE(controls.consume(JumpState::Inrun, {}).takeoff);
+        REQUIRE_FALSE(controls.consume(JumpState::Inrun, {}).takeoff);
+    }
+    SECTION("a chord spanning two ticks commits a symmetric takeoff") {
+        REQUIRE_FALSE(controls.consume(JumpState::Inrun, {}).takeoff);
+        controls.button(true, true, 8'000'000, JumpState::Inrun);
+        expected = TakeoffFoot::Both;
+    }
+    SECTION("the last tick before the lip commits immediately") { lead = fixed_dt; }
+    const auto takeoff = controls.consume(JumpState::Inrun, {}, lead);
+    REQUIRE(takeoff.takeoff);
+    REQUIRE(takeoff.takeoffFoot == expected);
+    REQUIRE_FALSE(controls.consume(JumpState::Inrun, {}).takeoff);
 }
 
 TEST_CASE("One hundred consecutive jumps restart and reward better takeoff timing", "[phys-06]") {

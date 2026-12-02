@@ -22,6 +22,34 @@ void run_to_state(JumpSimulation& simulation, JumpState state) {
 
 } // namespace
 
+TEST_CASE("One-ski takeoffs lose impulse and turn towards the pushing ski", "[phys-06]") {
+    const auto hill = ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
+    struct Trial { double impulse, bank, lateralSpeed, lateralDistance, distance; };
+    const auto jump = [&](TakeoffFoot foot) {
+        JumpSimulation sim(hill, {.gateNumber = 14});
+        for (int tick = 0; tick < 2000 && !sim.takeoff_result(); ++tick) {
+            const auto lead = sim.estimated_time_to_lip();
+            sim.advance_tick({.start = true, .takeoff = lead && *lead <= ideal_lead_seconds, .takeoffFoot = foot});
+        }
+        REQUIRE(sim.takeoff_result().value().foot == foot);
+        const auto launch = sim.snapshot();
+        run_to_state(sim, JumpState::Landing);
+        const auto landing = sim.landing_result().value();
+        return Trial{sim.takeoff_result()->impulseNs, launch.pose.bank, launch.velocity.z,
+                     landing.position.z, landing.distanceMeters.value()};
+    };
+    const auto both = jump(TakeoffFoot::Both), left = jump(TakeoffFoot::Left), right = jump(TakeoffFoot::Right);
+    REQUIRE_THAT(left.impulse, WithinAbs(.7 * both.impulse, 1e-8));
+    REQUIRE(left.impulse == right.impulse);
+    REQUIRE(left.bank < 0);
+    REQUIRE(left.lateralSpeed < 0);
+    REQUIRE(left.lateralDistance < -0.1);
+    REQUIRE_THAT(right.lateralDistance, WithinAbs(-left.lateralDistance, 1e-8));
+    REQUIRE(both.lateralDistance == 0);
+    REQUIRE(left.distance == right.distance);
+    REQUIRE(left.distance < both.distance);
+}
+
 TEST_CASE("Telemark uses the airborne press edge and fractional touchdown time", "[phys-05]") {
     const auto hill = ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
     JumpSimulation sim(hill, {.gateNumber = 14});

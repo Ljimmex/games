@@ -30,6 +30,8 @@ enum class JumpState {
 [[nodiscard]] std::string_view state_name(JumpState state) noexcept;
 [[nodiscard]] bool terminal(JumpState state) noexcept;
 
+enum class TakeoffFoot { Both, Left, Right };
+
 struct JumpInput {
     bool start = false;
     bool telemark = false;
@@ -40,6 +42,7 @@ struct JumpInput {
     double skiSpread = 0.0; // -1 parallel, 0 neutral V, +1 widest V
     bool parallelLanding = false;
     bool reverseTelemark = false;
+    TakeoffFoot takeoffFoot = TakeoffFoot::Both;
 };
 
 struct TickInput {
@@ -85,6 +88,7 @@ inline constexpr double ideal_lead_seconds = 0.12;
 struct TakeoffResult {
     std::optional<double> timingErrorSeconds; // Lip-timed attempts only. Positive means late.
     double impulseNs;
+    TakeoffFoot foot = TakeoffFoot::Both;
 };
 
 struct JumpSnapshot {
@@ -145,6 +149,8 @@ private:
     std::optional<double> takeoff_press_time_;
     std::optional<TakeoffResult> takeoff_result_;
     bool takeoff_held_ = false;
+    TakeoffFoot takeoff_foot_ = TakeoffFoot::Both;
+    double takeoff_bank_bias_ = 0.0;
     bool telemark_held_ = false;
     bool reverse_telemark_ = false;
     bool parallel_landing_ = false;

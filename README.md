@@ -169,9 +169,9 @@ Naciśnij **T** lub wschodni przycisk pada **80–350 ms przed kontaktem** ze ś
 
 | Podczas skoku | Sterowanie |
 |---|---|
-| Start z belki | Kliknij lewy lub prawy przycisk myszy. |
-| Wybicie | Wciśnij oba przyciski. Możesz to zrobić już w pierwszym kroku po starcie. Puść oba przed przygotowaniem lądowania. |
-| Sylwetka w locie | Ruch myszy do siebie pochyla skoczka do przodu, ruch od siebie go prostuje. W/S koryguje pochylenie, A/D balans. |
+| Start z belki | Kliknij jeden przycisk lub oba razem. Puść przyciski przed wybiciem. |
+| Wybicie | LPM + PPM daje pełne wybicie z obu nart. Sam LPM wybija z lewej narty i kieruje skoczka w lewo, sam PPM z prawej i kieruje w prawo. Wybicie z jednej narty daje 70% impulsu przy tym samym timingu. |
+| Sylwetka w locie | Ruch myszy w górę (od siebie) pochyla tułów i nogi ku nartom. Ruch w dół (do siebie) prostuje skoczka. W/S koryguje pochylenie, A/D balans. |
 | Lądowanie | Kliknij LPM lub PPM przed kontaktem, aby wybrać nogę do telemarku. Wciśnij oba jednocześnie, aby lądować obunóż. |
 | Kamery | **1** boczna, **2** śledząca, **3** z belki, **4** TV, **5** swobodna. **C** przełącza kolejno. W kamerze swobodnej mysz steruje widokiem, a Spacja i T obsługują skok. |
 | Analiza i powtórzenie | **F3** pokazuje wykresy prędkości, wysokości nad profilem, kąta natarcia oraz siły nośnej i oporu. **R** ustawia skoczka na belce i czyści wykresy. |

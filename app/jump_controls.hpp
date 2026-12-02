@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace ski::app {
@@ -13,8 +14,11 @@ namespace ski::app {
 // released before the same buttons can select a landing.
 class JumpControls {
     using State = sim::physics::JumpState;
-    bool left_{}, right_{}, release_takeoff_{};
+    using Foot = sim::physics::TakeoffFoot;
+    bool left_{}, right_{}, wait_for_release_{};
     bool start_{}, takeoff_{}, telemark_{}, parallel_{}, reverse_{};
+    std::optional<Foot> mouse_takeoff_;
+    int chord_ticks_left_{};
     std::uint64_t first_button_ns_{};
     double mouse_pitch_{};
 public:
@@ -30,17 +34,32 @@ public:
         if (held == down) return;
         held = down;
         if (!down) {
-            if (!left_ && !right_) release_takeoff_ = false;
+            if (!left_ && !right_) {
+                wait_for_release_ = false;
+                chord_ticks_left_ = 0;
+            }
             return;
         }
+        if (wait_for_release_) return;
         const bool both = left_ && right_;
         if (!both) first_button_ns_ = time_ns;
-        if (state == State::OnGate && !both) start_ = true;
-        if ((state == State::Inrun || start_) && both) {
-            takeoff_ = true;
-            release_takeoff_ = true;
+        if (state == State::OnGate && !start_) {
+            start_ = true;
+            wait_for_release_ = true;
+            return;
         }
-        if (release_takeoff_ || (state != State::Takeoff && state != State::Flight)) return;
+        if (state == State::Inrun || start_) {
+            if (both) {
+                mouse_takeoff_ = Foot::Both;
+                chord_ticks_left_ = 0;
+                wait_for_release_ = true;
+            } else if (!mouse_takeoff_) {
+                mouse_takeoff_ = left ? Foot::Left : Foot::Right;
+                chord_ticks_left_ = 2;
+            }
+            return;
+        }
+        if (state != State::Takeoff && state != State::Flight) return;
         if (both) {
             if (time_ns - first_button_ns_ <= 50'000'000) parallel_ = true;
         } else {
@@ -49,13 +68,28 @@ public:
         }
     }
 
-    void motion(double dy) { mouse_pitch_ = std::clamp(mouse_pitch_ - dy * 0.008, -1.0, 1.0); }
+    void motion(double dy) { mouse_pitch_ = std::clamp(mouse_pitch_ + dy * 0.008, -1.0, 1.0); }
 
-    sim::physics::JumpInput consume(State state, const platform::InputState& keys) {
+    sim::physics::JumpInput consume(State state, const platform::InputState& keys,
+                                    std::optional<double> time_to_lip = std::nullopt) {
         sim::physics::JumpInput input;
         input.start = std::exchange(start_, false);
-        // Two buttons (or two separate Space presses) can arrive in one poll.
-        if (state != State::OnGate) input.takeoff = std::exchange(takeoff_, false);
+        if (state == State::Inrun) {
+            input.takeoff = std::exchange(takeoff_, false);
+            if (mouse_takeoff_) {
+                // Give overlapping presses two ticks to form a pair, unless
+                // waiting would miss the table. A short tap commits on release.
+                if (input.takeoff || chord_ticks_left_ == 0 ||
+                    (time_to_lip && *time_to_lip <= 2 * sim::physics::fixed_dt)) {
+                    if (!input.takeoff) input.takeoffFoot = *mouse_takeoff_;
+                    input.takeoff = true;
+                    mouse_takeoff_.reset();
+                    wait_for_release_ = left_ || right_;
+                } else {
+                    --chord_ticks_left_;
+                }
+            }
+        }
         input.telemark = std::exchange(telemark_, false) || keys.pad_b;
         input.parallelLanding = std::exchange(parallel_, false);
         input.reverseTelemark = reverse_;
