@@ -150,6 +150,39 @@ void snow_line(MeshData& mesh, const HermiteSpline& spline, int side, double ins
     }
 }
 
+// Wooden boards with steel posts that run along both edges of the course.
+void bandy(MeshData& mesh, const HermiteSpline& spline, int side) {
+    constexpr double offset = .30, bottom = -.45, top = .95;
+    const double end = spline.max_x();
+    const auto station = [&](double x) {
+        const auto point = spline.sample(x);
+        return V{static_cast<float>(point.x), static_cast<float>(point.y),
+                 static_cast<float>(side * (point.width * .5 + offset))};
+    };
+    double x = spline.min_x();
+    auto previous = station(x);
+    while (x < end) {
+        const double next = std::min(x + 1., end);
+        const auto current = station(next);
+        const V a0 = previous + V(0, static_cast<float>(bottom), 0);
+        const V a1 = previous + V(0, static_cast<float>(top), 0);
+        const V b0 = current + V(0, static_cast<float>(bottom), 0);
+        const V b1 = current + V(0, static_cast<float>(top), 0);
+        if (side > 0)
+            face(mesh, b0, a0, a1, b1, timber);
+        else
+            face(mesh, a0, b0, b1, a1, timber);
+        face(mesh, a1, b1, b1 + V(0, 0, .10f), a1 + V(0, 0, .10f), steel);
+        previous = current;
+        x = next;
+    }
+    for (double px = spline.min_x(); px <= end; px += 3.) {
+        const auto at = station(px);
+        box(mesh, at + V(0, static_cast<float>((bottom + top) * .5), 0),
+            {.10f, static_cast<float>(top - bottom), .10f}, steel);
+    }
+}
+
 // Rounded apron that closes the outrun instead of a straight cut.
 void rounded_end(MeshData& mesh, const HillProfile& p) {
     const auto& outrun = p.outrun();
@@ -195,8 +228,8 @@ void markings(render::SceneData& scene, const HillProfile& profile, const HillLi
                 const int meters = static_cast<int>(*descriptor.distance_meters + .5);
                 if (meters % 10 == 0 && meters > 0) {
                     const auto at = ground(profile, *items[i].resolved_x).sample(*items[i].resolved_x);
-                    const V foot = pt(at, 0., at.width * .5 - .4);
-                    board(scene.terrain, foot, std::to_string(meters), blue, .30f);
+                    const V foot = pt(at, .15, -(at.width * .5 + .30));
+                    board(scene.terrain, foot, std::to_string(meters), blue, .17f);
                 }
             }
         }
@@ -228,6 +261,8 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
     for (const int side : {-1, 1}) {
         snow_line(mesh, p.landing(), side, .9, .12f, safety);
         snow_line(mesh, p.outrun(), side, .9, .12f, safety);
+        bandy(mesh, p.landing(), side);
+        bandy(mesh, p.outrun(), side);
     }
     markings(scene, p, lines);
     for (const auto& gate : def.gates) {
