@@ -12,7 +12,8 @@ render::AthletePose pose_jumper(const JumperModel& rig,const JumpSnapshot& s,boo
     constexpr float half_pi=std::numbers::pi_v<float>*.5f;
     const V roll_axis{1,0,0}, pitch_axis{0,0,1};
     const bool flying=s.state==JumpState::Takeoff || s.state==JumpState::Flight;
-    const float extension=s.state==JumpState::Fall ? 0.f : float(s.pose.extension);
+    const float extension=s.state==JumpState::Fall ?
+        std::lerp(float(s.pose.extension),.12f,float(s.pose.fallProgress)) : float(s.pose.extension);
     auto root=glm::translate(glm::mat4(1),V(s.position));
     if(flying) root=glm::rotate(root,float(std::atan2(-s.velocity.z,std::max(1.,s.velocity.x))),V(0,1,0));
     root=glm::rotate(root,float(s.pose.skiPitch),pitch_axis);
@@ -28,7 +29,8 @@ render::AthletePose pose_jumper(const JumperModel& rig,const JumpSnapshot& s,boo
         V supported=rig.seat_top+V(0,rig.seated_hip_height,0);
         hip=glm::mix(hip,V(glm::inverse(root)*glm::vec4(supported,1)),seated);
     }
-    float torso=s.state==JumpState::Fall ? -.4f : std::lerp(.40f,flying?std::lerp(.08f,1.20f,upright):.94f,extension);
+    float torso=s.state==JumpState::Fall ? std::lerp(.35f,-.85f,float(s.pose.fallProgress)) :
+        std::lerp(.40f,flying?std::lerp(.08f,1.20f,upright):.94f,extension);
     torso=std::lerp(torso,1.31f-float(s.pose.skiPitch),seated);
     render::AthletePose pose{};
     pose.takeoff_cue=cue;

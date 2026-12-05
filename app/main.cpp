@@ -421,13 +421,16 @@ int main(int argc, char** argv) {
             });
         }
         const auto step_jump = [&](const physics::JumpInput& input) {
-            if (physics::terminal(jump->snapshot().state)) return;
+            if (physics::terminal(jump->snapshot().state) &&
+                (jump->snapshot().state != physics::JumpState::Fall || jump->fall_settled())) return;
             jump->advance_tick(input);
             graphs->sample(*jump);
         };
         const auto draw_jumper = [&](double alpha) {
             const auto state = jump->snapshot().state;
-            const bool stationary = state == physics::JumpState::OnGate || physics::terminal(state);
+            const bool settling_fall = state == physics::JumpState::Fall && !jump->fall_settled();
+            const bool stationary = state == physics::JumpState::OnGate ||
+                                    (physics::terminal(state) && !settling_fall);
             const auto pose = jump->interpolated(stationary ? 1.0 : alpha);
             if (!stationary || last_pose_state != state) {
                 renderer.set_athlete_pose(ski::scene::pose_jumper(*jumper, pose, jump->show_takeoff_cue(*easy_mode)));

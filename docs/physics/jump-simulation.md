@@ -19,7 +19,7 @@ const auto render_state = simulation.interpolated(
 
 `fixed_dt` is exactly `1.0 / 120.0`. `advance_frame` clamps finite frame time to the inclusive range 0–0.25 seconds before adding it to the accumulator. Negative finite durations contribute no time; NaN and infinity are rejected with `std::invalid_argument`. A small floating-point allowance prevents a nominal whole tick at a frame-rate boundary from being lost.
 
-`advance_tick` is available for deterministic tools and tests. Terminal states do not advance the tick or append new input samples.
+`advance_tick` is available for deterministic tools and tests. `Finished` and `Cancelled` do not advance the tick or append new input samples. A fall continues advancing until `fall_settled()` reports that both motion and the settling pose have stopped.
 
 ## State machine and events
 
@@ -75,9 +75,9 @@ foreach ($timing in 'coast','ideal','late') {
 
 | Input | Timing error | Impulse | Landing distance |
 | --- | ---: | ---: | ---: |
-| Coast | — | 0 N·s | 31.46 m |
-| Ideal target | +6.18 ms | 243.76 N·s | 97.43 m |
-| Late target | +97.85 ms | 47.44 N·s | 38.86 m |
+| Coast | — | 0 N·s | 29.59 m |
+| Ideal target | +6.18 ms | 243.76 N·s | 94.51 m |
+| Late target | +97.85 ms | 47.44 N·s | 36.50 m |
 
 All three runs reach the lip at 87.622 km/h. Distances use the neutral flight posture in still air.
 
@@ -107,9 +107,9 @@ foreach ($wind in -3,0,3) {
 
 | Wind | Lip speed | Landing distance |
 | --- | ---: | ---: |
-| 3 m/s tailwind | 87.622 km/h | 81.35 m |
-| Calm | 87.622 km/h | 97.43 m |
-| 3 m/s headwind | 87.622 km/h | 119.69 m |
+| 3 m/s tailwind | 87.622 km/h | 79.69 m |
+| Calm | 87.622 km/h | 94.51 m |
+| 3 m/s headwind | 87.622 km/h | 117.42 m |
 
 `last_flight_loads()` exposes the last airborne force evaluation in newtons, the capped airspeed in m/s, the angle of attack in radians and the coefficient pair. The regression suite checks force directions, speed-squared scaling, ski opening, stall, reversed and zero flow, bounded bank, and the same takeoff in opposing winds.
 
@@ -123,15 +123,21 @@ Press **T** or the gamepad east button shortly before touchdown. The first airbo
 | Telemark | Stable contact, normal speed at most 6 m/s, absolute pitch error at most 0.40 rad and a press 80–350 ms before contact (inclusive) |
 | Parallel | All other stable contacts |
 
-These are provisional gameplay parameters. A successful telemark staggers the boots by up to 0.30 m. The model uses a single contact point representing the middle of the feet. `landing_result()` retains its coordinates, time, style and impact measurements even after a later fall. With distance calibration it also stores raw metres and the awarded distance rounded down to the next half-metre, including exact half-metres unchanged. The optional `inMeasurementRange` flag compares the awarded distance with the published coverage when both are available. [FIS video distance measurement guidelines, §§1.2.2–1.2.3 and 1.3.1](https://assets.fis-ski.com/f/252177/753c59dd70/guidelines-vdm_eng_deu.pdf)
+These are provisional gameplay parameters. A successful telemark staggers the boots by up to 0.30 m. Contact is evaluated at the front and rear of both skis, including pitch, V spread and foot stagger. The earliest swept tip contact determines the landing instant. `LandingResult::contactPosition` is the actual snow-contact point; `position` is the body reference used for calibrated distance. They need not coincide when one tip touches first. Normal speed and pitch error are measured from the contact normal and local slope rather than by freezing the skier at an arbitrary centre point. `landing_result()` retains the coordinates, time, style and impact measurements even after a later fall. With distance calibration it also stores raw metres and the awarded distance rounded down to the next half-metre, including exact half-metres unchanged. The optional `inMeasurementRange` flag compares the awarded distance with the published coverage when both are available. [FIS video distance measurement guidelines, §§1.2.2–1.2.3 and 1.3.1](https://assets.fis-ski.com/f/252177/753c59dd70/guidelines-vdm_eng_deu.pdf)
+
+`impactCompression` absorbs the impact through knee and hip flexion. Its initial value is bounded by normal impact speed and releases smoothly during the landing. Ski pitch, spread, stagger and torso extension continue to follow the surface, so the pose no longer snaps from flight into a static landing crouch. This is a gameplay approximation of the force-absorption role described by landing biomechanics research, not a medical force model. [Ground Reaction Forces and Kinematics of Ski Jump Landing Using Wearable Sensors](https://pmc.ncbi.nlm.nih.gov/articles/PMC6539877/)
+
+A fall retains tangential momentum instead of setting velocity to zero. The athlete slides along the authored surface with deceleration, while `fallProgress` blends the body into a side-lying pose and `fall_settled()` reports the eventual stop. The same path handles a hard landing, excessive pitch, loss of balance and an early return to the inrun. Position is clamped to the authored domain before normals are evaluated, including extreme wind. The application advances this sequence until both slide and pose have settled, so a fall is no longer a single frozen frame. Damped animation targets are interpolated rather than switching joint transforms discontinuously. [Spring-based Animation and Quaternions](https://toqoz.fyi/springs.html)
 
 After touchdown the skier carries forward tangential speed, follows the hill surface and uses the remainder of the contact tick to glide. Braking on the outrun reduces horizontal speed to zero at the end of the course. Full lateral input (magnitude above 0.95) can cause a physical fall during the glide. For judging, combine the terminal state with `fall_line_status()`. A fall before or exactly on a verified line is in the judged section. A fall beyond it is outside. A missing line produces `Unverified`, including on the current Zakopane profile. [FIS ICR, §§417.4 and 431.2.3](https://assets.fis-ski.com/f/252177/x/c67426c343/icr-ski-jumping-2024_e_clean.pdf)
 
-To reproduce a telemark on gate 14, press on tick 1069 at 120 FPS. Contact occurs at 9.095424 s with about 195 ms of lead. Raw distance is 97.429650 m and the awarded distance is 97.0 m. Omitting the last argument gives a parallel landing at the same distance.
+To reproduce a telemark on gate 14, press on tick 1058 at 120 FPS. Contact occurs at 9.001814 s with about 195 ms of lead. Raw distance is 94.509189 m and the awarded distance is 94.5 m. Omitting the last argument gives a parallel landing at the same distance.
 
 ```powershell
-.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 120 18 14 ideal 0 1160
+.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 120 18 14 ideal 0 1058
 ```
+
+Final visual checks show a [safe landing](../graphics/landing-safe.jpg), [contact and initial absorption](../graphics/fall-contact.jpg), [the roll onto the side](../graphics/fall-roll.jpg) and the [settled fall](../graphics/fall-settled.jpg). The fall sequence was captured from the real Release application rather than assembled from physics-free poses.
 
 ## Jump controls, cameras and telemetry (PHYS-06)
 

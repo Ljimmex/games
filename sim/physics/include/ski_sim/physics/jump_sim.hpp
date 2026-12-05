@@ -66,6 +66,8 @@ struct JumperPose {
     double skiSpread{}; // half-angle of the V in radians
     double bank{}; // lateral roll about the ski chord in radians
     double footStagger{}; // fore-aft distance between boots in metres
+    double fallProgress{}; // 0 = just fallen, 1 = settled on the snow
+    double impactCompression{}; // normalized knee/hip absorption remaining
 };
 
 enum class LandingStyle { Telemark, Parallel, Fall };
@@ -75,6 +77,7 @@ enum class FallLineStatus { Unverified, BeforeOrOn, Passed };
 struct LandingResult {
     LandingStyle style;
     glm::dvec3 position;
+    glm::dvec3 contactPosition;
     double timeSeconds;
     double normalSpeedMps;
     double pitchErrorRadians;
@@ -131,6 +134,7 @@ public:
     [[nodiscard]] const FlightLoads& last_flight_loads() const noexcept { return flight_loads_; }
     [[nodiscard]] const std::optional<LandingResult>& landing_result() const noexcept { return landing_result_; }
     [[nodiscard]] FallLineStatus fall_line_status() const noexcept { return fall_line_status_; }
+    [[nodiscard]] bool fall_settled() const noexcept { return fall_settled_; }
     [[nodiscard]] const hill::HillProfile& profile() const noexcept { return profile_; }
     [[nodiscard]] const std::vector<TickInput>& input_log() const noexcept { return input_log_; }
     [[nodiscard]] const std::vector<JumpStateEvent>& events() const noexcept { return events_; }
@@ -161,6 +165,8 @@ private:
     FallLineStatus fall_line_status_ = FallLineStatus::Unverified;
     double ground_speed_ = 0.0;
     double brake_deceleration_ = 0.0;
+    bool fall_settled_ = false;
+    double fall_roll_ = 1.35;
     JumperPose pose_;
     FlightLoads flight_loads_{};
     double spread_input_ = 0.0;
@@ -178,8 +184,16 @@ private:
     void advance_inrun();
     void apply_takeoff(double slope, double quality, std::optional<double> timing_error);
     void advance_flight(double dt);
-    void touch_down(const hill::HillContact& contact, double time);
+    void touch_down(const hill::HillContact& contact, double time, glm::dvec3 contact_offset);
     void advance_ground(double dt);
+    void advance_fall(double dt);
+    struct SkiContact {
+        hill::HillContact hit;
+        glm::dvec3 center_offset;
+    };
+    [[nodiscard]] std::optional<SkiContact> ski_contact(
+        glm::dvec3 from, glm::dvec3 to, const JumperPose& from_pose,
+        const JumperPose& to_pose) const;
 };
 
 } // namespace ski::sim::physics

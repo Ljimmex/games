@@ -165,7 +165,7 @@ W locie z kamerą boczną **W/S** opuszcza lub unosi dzioby nart, a **A/D** prze
 
 ### PHYS-05 — lądowanie i wybieg
 
-Naciśnij **T** lub wschodni przycisk pada **80–350 ms przed kontaktem** ze śniegiem, aby wykonać telemark. Przy stabilnym lądowaniu bez telemarku skoczek ląduje obunóż. Zbyt twardy kontakt, duży błąd pochylenia nart lub nadmierny przechył powodują upadek. Wynik w tytule okna pokazuje odległość z chwili lądowania, zaokrągloną w dół do 0,5 m. Skoczek jedzie dalej aż do zatrzymania na wybiegu. [Kryteria i przykład skoku na 97,0 m](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
+Naciśnij **T** lub wschodni przycisk pada **80–350 ms przed kontaktem** ze śniegiem, aby wykonać telemark. Przy stabilnym lądowaniu bez telemarku skoczek ląduje obunóż. Zbyt twardy kontakt, duży błąd pochylenia nart lub nadmierny przechył powoduje upadek. Wynik w tytule okna pokazuje odległość z chwili lądowania, zaokrągloną w dół do 0,5 m. Kontakt jest sprawdzany na przodzie i tyle obu nart. Skoczek pochyla się przy impulsie, a upadek przechodzi przez przewrót i przewinięcie do zatrzymania zamiast zatrzymywać się w jednej klatce. Skoczek jedzie dalej aż do zatrzymania na wybiegu. [Kryteria i przykład skoku na 94,5 m](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
 
 ### PHYS-06 — sterowanie myszą, kamery i wykresy
 
