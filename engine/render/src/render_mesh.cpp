@@ -225,6 +225,15 @@ void Renderer::create_mesh_resources() {
     allocator.vulkanApiVersion = VK_API_VERSION_1_3;
     check(vmaCreateAllocator(&allocator, &m_allocator), "vmaCreateAllocator");
 
+    m_athlete = create_render_mesh(m_scene.athlete);
+    if (m_athlete.index_count) {
+        if (m_scene.skin.size() != m_scene.athlete.vertices.size())
+            throw std::invalid_argument("Missing skin weights for athlete");
+        const auto bytes = m_scene.skin.size() * sizeof(SkinInfluence);
+        m_skin_weights = create_buffer(bytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, true);
+        check(vmaCopyMemoryToAllocation(m_allocator,m_scene.skin.data(),m_skin_weights.memory,0,bytes),
+              "upload athlete skin");
+    }
     m_mesh = create_render_mesh(m_scene.terrain);
     if (m_mesh.index_count > 0) {
         ++m_terrain_uploads;
@@ -343,6 +352,8 @@ void Renderer::destroy_mesh_resources() noexcept {
     }
     for (auto& mesh : m_instance_meshes) destroy_render_mesh(mesh);
     m_instance_meshes.clear();
+    destroy_buffer(m_skin_weights);
+    destroy_render_mesh(m_athlete);
     destroy_render_mesh(m_mesh);
     VmaTotalStatistics stats{};
     vmaCalculateStatistics(m_allocator, &stats);
@@ -357,6 +368,8 @@ void Renderer::update_uniform(Frame& frame) {
         float(extent.width) / float(extent.height), 0.12f, 3200.f);
     projection[1][1] *= -1;
     SceneUniform u{};
+    u.bones = m_scene.athlete_pose.bones;
+    u.athlete_cue.x = float(m_scene.athlete_pose.takeoff_cue);
     u.mvp = projection * m_view;
     u.inverse_vp = glm::inverse(u.mvp);
     u.eye = glm::inverse(m_view)[3];

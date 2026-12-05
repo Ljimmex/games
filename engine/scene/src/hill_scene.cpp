@@ -1,6 +1,9 @@
 #include "ski_scene/hill_scene.hpp"
 #include "mesh_builders.hpp"
 #include "landscape.hpp"
+#include "gate_terrace.hpp"
+#include "ski_scene/start_seat.hpp"
+#include "sign_glyph.hpp"
 #include "ski_scene/hill_environment.hpp"
 #include <glm/geometric.hpp>
 #include <glm/ext/matrix_transform.hpp>
@@ -23,34 +26,6 @@ const V sign_blue{0.09, 0.34, 0.72};
 const V timber{0.44, 0.23, 0.11}, red{0.92, 0.045, 0.05}, blue{.095,.20,.29};
 const V pine{0.045, 0.22, 0.16}, rock{0.22, 0.31, 0.34};
 const V safety{0.10, 0.58, 0.24};
-
-// 3 x 5 pixel glyphs used by the distance boards. Each row holds three bits,
-// most significant bit on the left.
-std::array<unsigned, 5> glyph(char c) {
-    switch (c) {
-    case '0': return {0b111, 0b101, 0b101, 0b101, 0b111};
-    case '1': return {0b010, 0b110, 0b010, 0b010, 0b111};
-    case '2': return {0b111, 0b001, 0b111, 0b100, 0b111};
-    case '3': return {0b111, 0b001, 0b111, 0b001, 0b111};
-    case '4': return {0b101, 0b101, 0b111, 0b001, 0b001};
-    case '5': return {0b111, 0b100, 0b111, 0b001, 0b111};
-    case '6': return {0b111, 0b100, 0b111, 0b101, 0b111};
-    case '7': return {0b111, 0b001, 0b001, 0b001, 0b001};
-    case '8': return {0b111, 0b101, 0b111, 0b101, 0b111};
-    case '9': return {0b111, 0b101, 0b111, 0b001, 0b111};
-    case 'K': return {0b101, 0b101, 0b110, 0b101, 0b101};
-    case 'H': return {0b101, 0b101, 0b111, 0b101, 0b101};
-    case 'S': return {0b011, 0b100, 0b010, 0b001, 0b110};
-    case 'A': return {0b010, 0b101, 0b111, 0b101, 0b101};
-    case 'E': return {0b111, 0b100, 0b110, 0b100, 0b111};
-    case 'N': return {0b101, 0b111, 0b111, 0b101, 0b101};
-    case 'O': return {0b111, 0b101, 0b101, 0b101, 0b111};
-    case 'P': return {0b111, 0b101, 0b111, 0b100, 0b100};
-    case 'T': return {0b111, 0b010, 0b010, 0b010, 0b010};
-    case 'Z': return {0b111, 0b001, 0b010, 0b100, 0b111};
-    default: return {0, 0, 0, 0, 0};
-    }
-}
 
 // A small board with readable glyphs facing the default +z side camera.
 void board(MeshData& mesh, V foot, std::string_view text, V ink, float pixel) {
@@ -102,7 +77,7 @@ void gate_plate(MeshData& mesh, V foot, int number, float pixel) {
 // Start banner centred behind the active gate, above the jumper.
 void start_banner(MeshData& mesh, const HillProfile& p, const HillDefinition& def) {
     const auto& inrun = p.inrun();
-    const auto at = inrun.sample(p.inrun_x_at_s(def.gates.front().sInrunMeters));
+    const auto at = inrun.sample(p.inrun_x_at_s(def.start_gate().sInrunMeters));
     const V base = pt(at, 0., -(at.width * .5 + 3.4));
     for (const double dx : {-1.25, 1.25})
         box(mesh, base + V(static_cast<float>(dx), 0, 0), {.09, 2.8, .09}, galv);
@@ -143,17 +118,15 @@ void inrun_furniture(MeshData& mesh, const HillProfile& p, const HillDefinition&
         const auto at = inrun.sample(p.inrun_x_at_s(gate.sInrunMeters));
         gate_plate(mesh, pt(at, .98, -(at.width * .5 + outer - .02)), gate.number, .062f);
     }
-    const auto active = def.gates.front();
-    const auto at = inrun.sample(p.inrun_x_at_s(active.sInrunMeters));
-    const auto beam = inrun.sample(std::max(inrun.min_x(), at.x - .35));
+    const auto seat = start_seat(p,def.start_gate());
+    const auto& beam = seat.station;
     const float half = static_cast<float>(beam.width * .5);
     for (const int s : {-1, 1}) {
         const V base = pt(beam, 0., s * (half + .12));
         box(mesh, base, {.30, .04, .30}, steel);
-        box(mesh, base, {.10, .84, .10}, galv);
+        box(mesh, base, {.10, seat.deck_height, .10}, galv);
     }
-    box(mesh, pt(beam, .60, 0.), {.14, .11, 2.f * (half + .14)}, galv);
-    box(mesh, pt(beam, .72, 0.), {.09, .13, .30}, steel);
+    box(mesh, pt(beam, seat.deck_height, 0.), {.17, StartSeat::thickness, 2.f * (half + .14)}, galv);
 }
 
 void tree(MeshData& m, V base, float h) {
@@ -347,7 +320,11 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
         vertex.color = vertex.position.x < 0 ? ice : snow;
         vertex.packed_snow = 1.f;
     }
-    longitudinal(mesh, p.inrun(), true);
+    const bool terrace = def.environment && def.environment->inrunPrefab == "zakopane.gate-terrace";
+    if (terrace)
+        add_gate_terrace(mesh, p, def);
+    else
+        longitudinal(mesh, p.inrun(), true);
     longitudinal(mesh, p.landing(), false);
     longitudinal(mesh, p.outrun(), false);
     rounded_end(mesh, p);
@@ -358,13 +335,19 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
         bandy(mesh, p.outrun(), side);
     }
     markings(scene, p, lines);
-    inrun_furniture(mesh, p, def);
-    start_banner(mesh, p, def);
+    if (!terrace && !def.gates.empty()) {
+        inrun_furniture(mesh, p, def);
+        start_banner(mesh, p, def);
+    }
     const auto& in = p.inrun();
     const double base = p.landing().knots().front().y - 1.;
     // Snow and exposed rock below the elevated inrun carry the steel supports.
-    const auto foothill = [&](double x) { return std::lerp(base, in.sample(x).y, .40) - .25; };
-    for (double x = in.min_x(); x < in.max_x(); x += 2.) {
+    const bool earth_backed = terrace && !def.environment->heightmap.empty();
+    const auto foothill = [&](double x) {
+        return earth_backed ? inrun_ground_height(in.sample(x), p.landing().knots().front().y - .45) :
+                              std::lerp(base, in.sample(x).y, .40) - .25;
+    };
+    for (double x = in.min_x(); !earth_backed && x < in.max_x(); x += 2.) {
         double next = std::min(x + 2., in.max_x());
         const double y = foothill(x), ny = foothill(next);
         face(mesh, {x, y, -11}, {x, y, 11}, {next, ny, 11}, {next, ny, -11}, snow * .84f);
@@ -375,10 +358,12 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
     }
     for (double x = in.min_x(); x < in.max_x(); x += 5.) {
         const auto at = in.sample(x);
-        const double h = at.y - foothill(x);
+        const double bottom = foothill(x) - (earth_backed ? .10 : 0.);
+        // A level pier cap needs clearance even at its downhill edge.
+        const double h = at.y - (terrace ? .52 : 0.) - bottom;
         if (h > 0)
             for (int side : {-1, 1})
-                box(mesh, {x, foothill(x), side * at.width * .42}, {.48, h, .48}, galv * .72f);
+                box(mesh, {x, bottom, side * at.width * .42}, {.48, h, .48}, galv * .72f);
     }
     const auto& landing = p.landing();
     // Safety net, with upright posts and crossed strands on the far side.
@@ -417,7 +402,7 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
         trees.instances.push_back({transform, placement.material});
     }
     scene.instance_batches.push_back(std::move(trees));
-    if (reference) add_landscape(scene, p, def.environment->heightmap, seed);
+    if (reference) add_landscape(scene, p, def.environment->heightmap, seed, terrace);
     return scene;
 }
 } // namespace ski::scene

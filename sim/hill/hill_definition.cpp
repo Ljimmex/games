@@ -78,6 +78,12 @@ HillDefinition decode(const Json& json) {
                 "number must be a positive integer in range");
         return Gate{static_cast<int>(n), number(row, "sInrunMeters")};
     });
+    if (json.contains("defaultStartGate")) {
+        const double n = number(json, "defaultStartGate");
+        require(n >= 1 && n <= std::numeric_limits<int>::max() && std::trunc(n) == n,
+                "defaultStartGate must be a positive gate number");
+        hill.defaultStartGate = static_cast<int>(n);
+    }
     hill.windZones = rows<WindZone>(json, "windZones", [](const Json& row) {
         return WindZone{number(row, "startX"), number(row, "endX"), number(row, "weight")};
     });
@@ -115,6 +121,7 @@ EnvironmentProfile decode_environment(const Json& data) {
         environment.heightmap = file;
     }
     const auto& prefabs = data.at("prefabs");
+    environment.inrunPrefab = prefabs.value("inrun", std::string{});
     prefabs.at("tree").get_to(environment.treePrefab);
     prefabs.at("tower").get_to(environment.towerPrefab);
     prefabs.at("stand").get_to(environment.standPrefab);
@@ -130,6 +137,8 @@ void validate_environment(const EnvironmentProfile& environment, const std::stri
     const std::set<std::string> towers{"tower.judge.wood.v1"};
     const std::set<std::string> stands{"stand.wood.six-row.v1"};
     require(trees.contains(environment.treePrefab), "unknown tree prefab: " + environment.treePrefab);
+    require(environment.inrunPrefab.empty() || environment.inrunPrefab == "zakopane.gate-terrace",
+            "unknown inrun prefab: " + environment.inrunPrefab);
     require(towers.contains(environment.towerPrefab), "unknown tower prefab: " + environment.towerPrefab);
     require(stands.contains(environment.standPrefab), "unknown stand prefab: " + environment.standPrefab);
 }
@@ -207,6 +216,8 @@ void validate(const HillDefinition& h) {
         require(std::isfinite(gate.sInrunMeters) && gate.sInrunMeters >= 0,
                 "gate sInrunMeters must be finite and nonnegative");
     }
+    if (h.defaultStartGate)
+        require(gate_numbers.contains(*h.defaultStartGate), "defaultStartGate is missing from gates");
     for (const auto& zone : h.windZones) {
         require(std::isfinite(zone.startX) && std::isfinite(zone.endX) && zone.startX < zone.endX,
                 "wind zone must have an increasing, finite x interval");
@@ -224,6 +235,13 @@ void validate(const HillDefinition& h) {
                     "marker x and measured distance must both increase");
         }
     }
+}
+
+const Gate& HillDefinition::start_gate() const {
+    if (!gates.empty() && !defaultStartGate) return gates.front();
+    for (const auto& gate : gates)
+        if (gate.number == defaultStartGate) return gate;
+    throw std::invalid_argument("Hill has no matching start gate");
 }
 
 HillDefinition load_hill(const std::filesystem::path& path) {

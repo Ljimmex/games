@@ -39,6 +39,7 @@
     { "x": 209.937811, "y": -84.52404, "width": 27.5, "slope": 0.305731 },
     { "x": 282.937811, "y": -62.2057, "width": 27.5, "slope": 0.305731 }
   ],
+  "defaultStartGate": 13,
   "gates": [
     { "number": 1, "sInrunMeters": 20.8 },
     { "number": 2, "sInrunMeters": 20.169697 },

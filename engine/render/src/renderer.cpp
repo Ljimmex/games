@@ -259,6 +259,14 @@ void Renderer::draw_geometry(VkCommandBuffer cmd, const Frame& frame, bool shado
         vkCmdDrawIndexed(cmd, m_mesh.index_count, 1, 0, 0, 0);
     }
 
+    if (m_athlete.index_count) {
+        vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,shadow ? m_athlete_shadow_pipeline : m_athlete_pipeline);
+        const VkBuffer buffers[]{m_athlete.vertices.handle, m_skin_weights.handle};
+        const VkDeviceSize offsets[]{0,0};
+        vkCmdBindVertexBuffers(cmd,0,2,buffers,offsets);
+        vkCmdBindIndexBuffer(cmd,m_athlete.indices.handle,0,VK_INDEX_TYPE_UINT32);
+        vkCmdDrawIndexed(cmd,m_athlete.index_count,1,0,0,0);
+    }
     if (frame.instances.handle != VK_NULL_HANDLE) {
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, shadow ? m_shadow_instance_pipeline : m_instance_pipeline);
         vkCmdBindVertexBuffers(cmd, 1, 1, &frame.instances.handle, &offset);
@@ -419,7 +427,7 @@ bool Renderer::draw_frame(VkExtent2D window_extent, const ClearColor& color) {
     m_retire.flush(slot);
     update_markings(frame);
     update_instances(frame);
-    m_last_draw_calls = (m_mesh.index_count > 0 ? 1u : 0u) +
+    m_last_draw_calls = (m_mesh.index_count > 0 ? 1u : 0u) + (m_athlete.index_count ? 1u : 0u) +
                         static_cast<uint32_t>(frame.marking_draws.size() + frame.instance_draws.size());
     m_last_instance_count = 0;
     for (const auto& draw : frame.instance_draws) m_last_instance_count += draw.instance_count;

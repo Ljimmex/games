@@ -17,6 +17,49 @@ bool same_mesh(const ski::sim::hill::MeshData& a, const ski::sim::hill::MeshData
 
 } // namespace
 
+TEST_CASE("Zakopane gate terrace follows the sports surface and seats the athlete at the selected gate") {
+    using namespace ski::sim::hill;
+    const auto hill = load_hill(SKI_ZAKOPANE_HILL);
+    const HillProfile profile(hill);
+    const auto scene = ski::scene::build_hill_scene(hill, profile, 2027);
+    const auto& mesh = scene.terrain;
+    const auto sport = tessellate(profile);
+    for (auto section : {Surface::Inrun, Surface::Takeoff}) {
+        const auto range = sport.surfaces[static_cast<std::size_t>(section)];
+        for (auto i = range.first; i < range.first + range.count; ++i) {
+            const auto& v = mesh.vertices[mesh.indices[i]];
+            REQUIRE(v.position == sport.vertices[sport.indices[i]].position);
+            REQUIRE(v.normal == sport.vertices[sport.indices[i]].normal);
+            REQUIRE(v.packed_snow == 0.f);
+        }
+    }
+    const auto beam = ski::scene::start_seat(profile,hill.start_gate());
+    const auto seat = beam.contact();
+    REQUIRE(std::ranges::any_of(mesh.vertices, [&](const auto& v) {
+        return std::abs(v.position.x - (seat.x + .085)) < .001 &&
+               std::abs(v.position.y - seat.y) < .001 &&
+               std::abs(v.position.z - .26) < .001;
+    }));
+    // One white rectangle per station, on the downhill vertical riser (+X).
+    std::vector<float> plates;
+    for (size_t i=0;i+3<mesh.vertices.size();++i) {
+        const auto& v=mesh.vertices[i];
+        if (v.position.x>=0 || v.position.z<0 || v.normal.x<.999f || v.color!=glm::vec3(.84f,.85f,.81f)) continue;
+        REQUIRE(v.position.z>profile.inrun().sample(std::clamp(double(v.position.x),profile.inrun().min_x(),0.)).width*.5);
+        plates.push_back(v.position.x);
+        i+=3;
+    }
+    std::sort(plates.begin(),plates.end());
+    REQUIRE(plates.size()==hill.gates.size());
+    std::vector<double> stations;
+    for(const auto& g:hill.gates) stations.push_back(profile.inrun_x_at_s(g.sInrunMeters));
+    std::sort(stations.begin(),stations.end());
+    for(size_t i=0;i<plates.size();++i) {
+        const double edge=i+1<plates.size() ? (stations[i]+stations[i+1])*.5 : stations[i]+.26;
+        REQUIRE(std::abs(plates[i]-edge-.003)<.001);
+    }
+}
+
 TEST_CASE("Hill scenery is reproducible and its seed only moves instances", "[hill-scene]") {
     using namespace ski::sim::hill;
     const auto definition = load_hill(SKI_TEST_HILL);
@@ -257,70 +300,103 @@ TEST_CASE("Environment profiles change scenery without changing sport identity",
     }
 }
 
-TEST_CASE("Jumper rig attaches both skis and animates the legs from interpolated snapshots", "[phys-03]") {
-    using namespace ski::sim::physics;
-    JumpSimulation sim(ski::sim::hill::load_hill(SKI_TEST_HILL));
-    ski::render::SceneData scene;
-    const auto model = ski::scene::add_jumper(scene);
-    const auto& mesh = scene.instance_batches[model.batch].mesh;
-    REQUIRE(mesh.indices.size() % 3 == 0);
-    for (const auto& vertex : mesh.vertices)
-        REQUIRE(std::abs(glm::length(vertex.normal) - 1.f) < 1e-5f);
-    for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
-        const auto a = mesh.vertices[mesh.indices[i]].position;
-        const auto b = mesh.vertices[mesh.indices[i + 1]].position;
-        const auto c = mesh.vertices[mesh.indices[i + 2]].position;
-        REQUIRE(glm::length(glm::cross(b - a, c - a)) > 1e-8f);
+namespace {
+using namespace ski::scene;
+using namespace ski::sim::physics;
+
+glm::vec3 joint_position(const JumperModel& rig, const ski::render::AthletePose& pose, unsigned bone) {
+    return glm::vec3((pose.bones[bone]*glm::inverse(rig.inverse_bind[bone]))[3]);
+}
+float seat_gap(const ski::render::SceneData& scene,const JumperModel& rig,const ski::render::AthletePose& pose) {
+    float gap=100.f;
+    for(size_t i=0;i<scene.skin.size();++i) {
+        const auto v=scene.athlete.vertices[i].position;
+        if(v.y<.76f || v.y>1.10f || std::abs(v.z)>.24f) continue;
+        glm::vec4 p{};
+        for(unsigned j=0;j<4;++j)
+            p+=scene.skin[i].weights[j]*(pose.bones[scene.skin[i].joints[j]]*glm::vec4(v,1));
+        if(std::abs(p.x-rig.seat_top.x)<.085f) gap=std::min(gap,p.y-rig.seat_top.y);
     }
-    const auto gate = ski::scene::pose_jumper(model, sim.snapshot(), false);
-    const auto cue = ski::scene::pose_jumper(model, sim.snapshot(), true);
-    REQUIRE(gate.size() == 21);
-    REQUIRE(cue.front().material != gate.front().material);
-    REQUIRE(cue.front().transform == gate.front().transform);
-    for (int i = 0; i < 2000 && !sim.lip_speed_kmh(); ++i) {
-        const auto lead = sim.estimated_time_to_lip();
-        sim.advance_tick({.start = true, .takeoff = lead && *lead <= ideal_lead_seconds});
-    }
-    REQUIRE(sim.snapshot().pose.extension > .4);
-    for (int i = 0; i < 20; ++i) sim.advance_tick({});
-    REQUIRE(sim.snapshot().pose.skiSpread > .1);
-    const auto pose = sim.interpolated(.5);
-    const auto air = ski::scene::pose_jumper(model, pose, false);
-    REQUIRE(air.size() == gate.size());
-    // Each ski keeps its 2.45 m length while opening symmetrically in flight.
-    // The capsule mesh spans two units along x, hence the factor of two.
-    REQUIRE(std::abs(glm::length(glm::vec3(air.front().transform[0])) * 2.f - 2.45f) < .001f);
-    REQUIRE(air.front().transform[0].z < 0);
-    REQUIRE(air[8].transform[0].z > 0);
-    const auto ski_centre = glm::vec3(air.front().transform[3]);
-    REQUIRE(glm::length(ski_centre - glm::vec3(pose.position)) < .4f);
+    return gap;
+}
 }
 
-TEST_CASE("Telemark boots move apart around the measured midpoint", "[phys-05]") {
-    using namespace ski::sim::physics;
-    ski::render::SceneData scene;
-    const auto model = ski::scene::add_jumper(scene);
-    const JumpSnapshot snapshot{0, 0, JumpState::Landing, {12, 0, 0}, {}, 0, 0,
-                                {.extension = .45, .footStagger = .30}};
-    const auto parts = ski::scene::pose_jumper(model, snapshot, false);
-    const auto back = parts[1].transform[3].x;
-    const auto front = parts[9].transform[3].x;
-    REQUIRE(std::abs(front - back - .30f) < 1e-5f);
-    REQUIRE(std::abs((front + back) * .5f - snapshot.position.x) < 1e-5);
+TEST_CASE("Dressed jumper rests on the selected seat with skis in the grooves", "[jumper]") {
+    for(auto file : {SKI_TEST_HILL,SKI_ZAKOPANE_HILL}) {
+        const auto hill=ski::sim::hill::load_hill(file);
+        for(const auto gate : {hill.gates.front(),hill.start_gate(),hill.gates.back()}) {
+            JumpSimulation sim(hill,{.gateNumber=gate.number});
+            ski::render::SceneData scene;
+            const auto rig=add_jumper(scene,SKI_JUMPER_MODEL,start_seat(sim.profile(),gate),sim.snapshot());
+            const auto pose=scene.athlete_pose;
+            REQUIRE(std::abs(seat_gap(scene,rig,pose))<.003f);
+            REQUIRE(joint_position(rig,pose,Head).y > rig.seat_top.y+.48f);
+            REQUIRE(std::abs(joint_position(rig,pose,LSki).z+.14f)<.001f);
+            REQUIRE(std::abs(joint_position(rig,pose,RSki).z-.14f)<.001f);
+            sim.advance_tick({.start=true});
+            auto next=pose_jumper(rig,sim.snapshot(),false);
+            REQUIRE(glm::length(joint_position(rig,next,Pelvis)-joint_position(rig,pose,Pelvis))<.025f);
+        }
+    }
 }
 
-TEST_CASE("Forward flight posture brings head and hips closer to the skis", "[phys-06]") {
-    using namespace ski::sim::physics;
+TEST_CASE("Athlete skin, fixed ski length, takeoff cue and V style", "[phys-03]") {
+    const auto hill=ski::sim::hill::load_hill(SKI_TEST_HILL);
+    JumpSimulation sim(hill);
     ski::render::SceneData scene;
-    const auto model = ski::scene::add_jumper(scene);
-    const auto rig = [&](double pitch) {
-        return ski::scene::pose_jumper(model,
-            JumpSnapshot{1, 0, JumpState::Flight, {}, {25, 0, 0}, pitch, 0, {.extension = 1}}, false);
+    const auto model=add_jumper(scene,SKI_JUMPER_MODEL,start_seat(sim.profile(),hill.start_gate()),sim.snapshot());
+    const auto& mesh=scene.athlete;
+    REQUIRE(scene.skin.size()==mesh.vertices.size());
+    size_t blended=0;
+    float tail=10, tip=-10;
+    for(size_t i=0;i<scene.skin.size();++i) {
+        const auto& s=scene.skin[i];
+        REQUIRE(std::abs(glm::dot(s.weights,glm::vec4(1))-1.f)<1e-5f);
+        REQUIRE(std::abs(glm::length(mesh.vertices[i].normal)-1.f)<1e-4f);
+        if(s.weights[1]>.05f) ++blended;
+        if(s.joints[0]==LSki) {
+            tip=std::max(tip,mesh.vertices[i].position.x);
+            tail=std::min(tail,mesh.vertices[i].position.x);
+        }
+    }
+    REQUIRE(blended>0);
+    REQUIRE(std::abs(tip-tail-2.45f)<.001f);
+    for(size_t i=0;i<mesh.indices.size();i+=3) {
+        auto a=mesh.vertices.at(mesh.indices[i]).position, b=mesh.vertices.at(mesh.indices[i+1]).position,
+             c=mesh.vertices.at(mesh.indices[i+2]).position;
+        REQUIRE(glm::length(glm::cross(b-a,c-a))>0);
+    }
+    const auto cue=pose_jumper(model,sim.snapshot(),true);
+    REQUIRE(cue.takeoff_cue);
+    REQUIRE(cue.bones==scene.athlete_pose.bones);
+    for(int i=0;i<2000 && !sim.lip_speed_kmh();++i) {
+        const auto lead=sim.estimated_time_to_lip();
+        sim.advance_tick({.start=true,.takeoff=lead && *lead<=ideal_lead_seconds});
+    }
+    for(int i=0;i<20;++i) sim.advance_tick({});
+    const auto air=pose_jumper(model,sim.interpolated(.5),false);
+    REQUIRE(air.bones[LSki][0].z<0);
+    REQUIRE(air.bones[RSki][0].z>0);
+    REQUIRE(std::abs(glm::length(glm::vec3(air.bones[LSki][0]))-1.f)<.001f);
+}
+
+TEST_CASE("Skin follows telemark and flight pitch", "[phys-05][phys-06]") {
+    const auto hill=ski::sim::hill::load_hill(SKI_TEST_HILL);
+    JumpSimulation sim(hill);
+    ski::render::SceneData scene;
+    const auto model=add_jumper(scene,SKI_JUMPER_MODEL,start_seat(sim.profile(),hill.start_gate()),sim.snapshot());
+    const JumpSnapshot landing{0,0,JumpState::Landing,{12,0,0},{},0,0,{.extension=.45,.footStagger=.30}};
+    auto land=pose_jumper(model,landing,false);
+    float back=joint_position(model,land,LBoot).x,front=joint_position(model,land,RBoot).x;
+    REQUIRE(std::abs(front-back-.30f)<1e-5f);
+    REQUIRE(std::abs((front+back)*.5f-12.f)<1e-5f);
+    auto pose=[&](double pitch){
+        return pose_jumper(model,JumpSnapshot{1,0,JumpState::Flight,{},{25,0,0},pitch,0,{.extension=1}},false);
     };
-    const auto forward = rig(-1), upright = rig(1);
-    REQUIRE(forward[0].transform == upright[0].transform);
-    REQUIRE(forward[1].transform == upright[1].transform);
-    REQUIRE(forward[4].transform[3].y < upright[4].transform[3].y - .4f);
-    REQUIRE(forward[5].transform[3].y < upright[5].transform[3].y - .6f);
-    REQUIRE(forward[5].transform[3].x > upright[5].transform[3].x + .6f);
+    const auto forward=pose(-1),upright=pose(1);
+    REQUIRE(forward.bones[LSki]==upright.bones[LSki]);
+    REQUIRE(forward.bones[LBoot]==upright.bones[LBoot]);
+    REQUIRE(joint_position(model,forward,Pelvis).y<joint_position(model,upright,Pelvis).y-.4f);
+    REQUIRE(joint_position(model,forward,Head).x>joint_position(model,upright,Head).x+.6f);
 }
+

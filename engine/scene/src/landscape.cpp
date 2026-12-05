@@ -53,7 +53,13 @@ public:
 
 sim::hill::MeshData make_spruce(bool distant) {
     MeshData mesh;
-    box(mesh,{0,0,0},{.028,.87,.029},{.155,.095,.055});
+    for (int i=0; i<6; ++i) {
+        const float a=i*1.04719755f, b=(i+1)*1.04719755f;
+        const V axisA{std::cos(a),0,std::sin(a)}, axisB{std::cos(b),0,std::sin(b)};
+        const V crown{0,.74f,0}, tip{0,1.005f,0};
+        face(mesh,axisB*.016f,axisA*.016f,crown+axisA*.007f,crown+axisB*.007f,V(.105,.075,.05));
+        tri(mesh,crown+axisB*.007f,crown+axisA*.007f,tip,V(.035,.075,.052));
+    }
     std::mt19937 rng(1061);
     auto unit=[&]{return float(rng()>>8)/16777216.f;};
     const int tiers=distant ? 6 : 12;
@@ -64,24 +70,38 @@ sim::hill::MeshData make_spruce(bool distant) {
         for (int b=0;b<limbs;++b) {
             float angle=6.283185f*(b+.73f*k+.35f*unit())/limbs;
             V outward{std::cos(angle),0,std::sin(angle)}, across{-outward.z,0,outward.x};
-            float r=(.24f+.06f*unit())*std::pow(1.f-s,.78f);
-            V root{0,y+.045f*(1.f-s),0}, end=outward*r+V(0,y-.075f*(1-s),0);
-            V mid=glm::mix(root,end,.61f)+V(0,.026f,0);
+            float r=(.15f+.065f*unit())*std::pow(1.f-s,.76f);
+            V root{0,y+.060f*(1.f-s),0}, end=outward*r+V(0,y-.115f*(1-s),0);
+            V mid=glm::mix(root,end,.49f)+V(0,.012f,0);
             auto ink=glm::mix(V(.015,.048,.036),V(.09,.17,.13),unit());
             for(int side : {-1,1}) {
-                V edge=mid+across*(r*.40f*side)-V(0,.035f*(1-s),0);
-                face(mesh,root,mid,end,edge,ink);
-                V ridge=mid+V(0,.005f,0);
-                face(mesh,glm::mix(root,ridge,.16f),ridge,glm::mix(end,ridge,.24f),
-                     glm::mix(edge,ridge,.4f+.32f*unit()),glm::mix(ink,V(.56,.64,.65),.35f+.5f*unit()));
+                V skirt=mid+outward*(.10f*r)+across*(r*.52f*side)-V(0,.065f*(1-s),0);
+                // Snow rests on the ridge; the hanging needle tips show through.
+                V frost=glm::mix(ink,V(.51,.57,.56),.10f+.28f*unit());
+                const auto first=mesh.vertices.size();
+                if (side>0) {
+                    tri(mesh,root,skirt,mid,ink);
+                    tri(mesh,mid,skirt,end,ink);
+                } else {
+                    tri(mesh,root,mid,skirt,ink);
+                    tri(mesh,mid,end,skirt,ink);
+                }
+                for(auto i=first;i<mesh.vertices.size();++i)
+                    if(mesh.vertices[i].position==mid || mesh.vertices[i].position==root)
+                        mesh.vertices[i].color=frost;
             }
         }
     }
     return mesh;
 }
 
+double inrun_ground_height(const sim::hill::ProfilePoint& station, double lip_ground) {
+    const double uphill = std::clamp(-station.x / 32., 0., 1.);
+    return station.y + std::lerp(lip_ground, -1.15, uphill * uphill * (3. - 2. * uphill));
+}
+
 void add_landscape(render::SceneData& scene,const sim::hill::HillProfile& p,
-                   const std::filesystem::path& file,std::uint32_t seed) {
+                   const std::filesystem::path& file,std::uint32_t seed,bool gate_terrace) {
     Heightfield dem(file);
     const float datum=dem.sample(0,0);
     const auto& in=p.inrun();
@@ -91,8 +111,13 @@ void add_landscape(render::SceneData& scene,const sim::hill::HillProfile& p,
         double station=std::clamp(double(x),in.min_x(),p.outrun().max_x());
         const auto sample=station<0 ? in.sample(station) : ground(p,station).sample(station);
         float y=station<0 ? std::lerp(base,float(sample.y),.4f)-.36f : float(sample.y)-.45f;
+        if (gate_terrace && station<0) {
+            const float crossfall = std::clamp((-z-5.f)*.19f,0.f,6.f);
+            y = float(inrun_ground_height(sample, p.landing().knots().front().y - .45)) +
+                crossfall * std::clamp(float(-station)/25.f,0.f,1.f);
+        }
         float edge=station<0 ? 11.f : float(sample.width)*.5f+14.f;
-        float margin=std::hypot(x-station,std::max(0.f,std::abs(z)-edge));
+        float margin=static_cast<float>(std::hypot(double(x)-station,double(std::max(0.f,std::abs(z)-edge))));
         float t=std::clamp(margin/72.f,0.f,1.f);
         return std::lerp(y,dem.sample(x,z)-datum-4.f,t*t*(3-2*t));
     };
@@ -133,6 +158,18 @@ void add_landscape(render::SceneData& scene,const sim::hill::HillProfile& p,
         transform=glm::rotate(transform,unit()*6.283185f,V(0,1,0));
         auto& batch=std::abs(z)<85 && x>-140 && x<bottom+20 ? near : far;
         batch.instances.push_back({glm::scale(transform,V(height)),0});
+    }
+    if (gate_terrace) {
+        // A belt on the hillside behind the gates. The near side stays open for cameras.
+        for (int row=0; row<3; ++row) {
+            for (float x=float(in.min_x())-14.f; x<-8.f; x+=5.f+3.f*unit()) {
+                float z=-21.f-row*8.f-5.f*unit();
+                float height=6.f+4.f*unit();
+                auto trunk=glm::translate(glm::mat4(1),V(x,elevation(x,z)-.30f,z));
+                trunk=glm::rotate(trunk,6.283185f*unit(),V(0,1,0));
+                near.instances.push_back({glm::scale(trunk,V(height)),0});
+            }
+        }
     }
     scene.instance_batches.push_back(std::move(near));
     scene.instance_batches.push_back(std::move(far));

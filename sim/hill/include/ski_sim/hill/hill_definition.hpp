@@ -28,6 +28,7 @@ struct EnvironmentProfile {
     std::uint32_t seed = 2027;
     std::filesystem::path heightmap; // Optional visual DEM, resolved relative to its environment file.
     std::string treePrefab, towerPrefab, standPrefab;
+    std::string inrunPrefab;
 };
 
 struct HillDefinition {
@@ -39,6 +40,8 @@ struct HillDefinition {
     std::vector<DistanceMarker> measuredMarkers;
     std::optional<HillReference> reference;
     std::optional<EnvironmentProfile> environment;
+    std::optional<int> defaultStartGate;
+    const Gate& start_gate() const;
 };
 
 // Throws std::invalid_argument for invalid data. File errors include the path.

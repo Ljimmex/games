@@ -63,7 +63,10 @@ if(SKI_BUILD_ENGINE)
             Catch2::Catch2WithMain
     )
 
-    target_compile_definitions(ski_render_tests PRIVATE SKI_TEST_HILL="${CMAKE_CURRENT_BINARY_DIR}/test_hill.json")
+    target_compile_definitions(ski_render_tests PRIVATE
+        SKI_JUMPER_MODEL="${PROJECT_SOURCE_DIR}/data/models/jumper.glb"
+        SKI_TEST_HILL="${CMAKE_CURRENT_BINARY_DIR}/test_hill.json"
+        SKI_ZAKOPANE_HILL="${CMAKE_CURRENT_BINARY_DIR}/zakopane.json")
     ski_apply_project_options(ski_render_tests)
 
     add_test(NAME ski_render_tests COMMAND ski_render_tests)

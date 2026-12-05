@@ -6,6 +6,7 @@
   "seed": 2027,
   "heightmap": "krokiew-dem.png",
   "prefabs": {
+    "inrun": "zakopane.gate-terrace",
     "tree": "tree.pine.snow.v1",
     "tower": "tower.judge.wood.v1",
     "stand": "stand.wood.six-row.v1"

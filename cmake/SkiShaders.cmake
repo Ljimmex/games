@@ -35,6 +35,8 @@ set(SKI_SHADER_INCLUDE_DIR "${CMAKE_BINARY_DIR}/shaders"
 file(MAKE_DIRECTORY "${SKI_SHADER_INCLUDE_DIR}")
 
 set(SKI_SHADER_SOURCES
+    "${CMAKE_SOURCE_DIR}/engine/render/shaders/athlete.vert"
+    "${CMAKE_SOURCE_DIR}/engine/render/shaders/athlete_shadow.vert"
     "${CMAKE_SOURCE_DIR}/engine/render/shaders/hill.vert"
     "${CMAKE_SOURCE_DIR}/engine/render/shaders/hill.frag"
     "${CMAKE_SOURCE_DIR}/engine/render/shaders/instance.vert"
@@ -58,6 +60,7 @@ foreach(shader IN LISTS SKI_SHADER_SOURCES)
         OUTPUT "${spv}"
         COMMAND "${SKI_SHADER_COMPILER}" ${SKI_SHADER_COMPILER_FLAGS} "${shader}" -o "${spv}"
         DEPENDS "${shader}" "${CMAKE_SOURCE_DIR}/engine/render/shaders/frame.glsl"
+                "${CMAKE_SOURCE_DIR}/engine/render/shaders/athlete_skin.glsl"
         COMMENT "Compiling ${shader_name} -> SPIR-V"
         VERBATIM
     )

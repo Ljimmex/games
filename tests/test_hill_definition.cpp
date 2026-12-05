@@ -108,6 +108,7 @@ TEST_CASE("Legacy K60 and K30 hills need no environment field", "[hill-09]") {
     for (const auto path : {SKI_TEST_HILL, SKI_TRAINING_HILL}) {
         const auto hill = load_hill(path);
         REQUIRE_FALSE(hill.environment.has_value());
+        REQUIRE(hill.start_gate().number == hill.gates.front().number);
         REQUIRE_NOTHROW(validate(hill));
         REQUIRE(hill.measuredMarkers.front().distanceMeters == hill.k);
         REQUIRE(hill.measuredMarkers.back().distanceMeters == hill.hs);
@@ -125,6 +126,11 @@ TEST_CASE("Zakopane loads its external scenery profile", "[hill-09]") {
     REQUIRE(hill.environment->treePrefab == "tree.pine.snow.v1");
     REQUIRE(hill.environment->towerPrefab == "tower.judge.wood.v1");
     REQUIRE(hill.environment->standPrefab == "stand.wood.six-row.v1");
+    REQUIRE(hill.environment->inrunPrefab == "zakopane.gate-terrace");
+    REQUIRE(hill.start_gate().number == 13);
+    auto invalid = hill;
+    invalid.defaultStartGate = 999;
+    REQUIRE_THROWS_AS(validate(invalid), std::invalid_argument);
 }
 
 TEST_CASE("Hill loader rejects broken environment references and data", "[hill-09]") {

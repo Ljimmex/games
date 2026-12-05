@@ -61,7 +61,9 @@ ski_apply_project_options(ski_render)
 
 add_library(ski_scene STATIC
     scene/src/hill_scene.cpp
+    scene/src/gate_terrace.cpp
     scene/src/jumper.cpp
+    scene/src/jumper_asset.cpp
     scene/src/hill_lines.cpp
     scene/src/landscape.cpp
     scene/src/hill_environment.cpp
@@ -72,7 +74,7 @@ target_include_directories(ski_scene PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/render/include
 )
 target_include_directories(ski_scene PRIVATE ${Stb_INCLUDE_DIR})
-target_link_libraries(ski_scene PUBLIC ski::sim)
+target_link_libraries(ski_scene PUBLIC ski::sim PRIVATE fastgltf::fastgltf)
 ski_apply_project_options(ski_scene)
 
 # --- full engine (aggregates platform + render + audio) ---

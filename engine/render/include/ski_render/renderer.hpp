@@ -40,6 +40,7 @@ public:
     bool draw_frame(VkExtent2D window_extent) { return draw_frame(window_extent, ClearColor{}); }
     bool draw_frame(VkExtent2D window_extent, const ClearColor& color);
 
+    void set_athlete_pose(const AthletePose& pose) { m_scene.athlete_pose = pose; }
     void set_view(const glm::mat4& view) noexcept { m_view = view; }
     using Overlay = std::function<void(VkCommandBuffer, VkExtent2D, VkFormat, VkFormat)>;
     void set_overlay(Overlay overlay) { m_overlay = std::move(overlay); }
@@ -63,6 +64,8 @@ private:
     struct SceneUniform {
         glm::mat4 mvp, inverse_vp, light_vp;
         glm::vec4 eye, sun;
+        std::array<glm::mat4,14> bones;
+        glm::vec4 athlete_cue;
     };
     struct Buffer {
         VkBuffer handle{};
@@ -127,7 +130,10 @@ private:
     glm::mat4 m_view{1.f};
     Overlay m_overlay;
     VmaAllocator m_allocator{};
-    RenderMesh m_mesh{};
+    RenderMesh m_mesh{}, m_athlete{};
+    Buffer m_skin_weights{};
+    VkShaderModule m_athlete_vert{}, m_athlete_shadow_vert{};
+    VkPipeline m_athlete_pipeline{}, m_athlete_shadow_pipeline{};
     std::vector<RenderMesh> m_instance_meshes;
     VkDescriptorSetLayout m_set_layout{};
     VkDescriptorPool m_descriptor_pool{};

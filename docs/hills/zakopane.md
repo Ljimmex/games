@@ -1,5 +1,7 @@
 # Wielka Krokiew winter reference profile
 
+The winter scene uses a terraced start, black-on-white gate numbers, ceramic grooves, green wind panels and an open wire fence. The source of the visual layout was the supplied gate photograph and the DSJ4 hill description `Zakopane-HS140-POL-106-v4.xml` by Jussi Koskela and Maciej Sylwestrzuk. The engine builds its own geometry and materials. The playable start and the visible beam use gate 13. The 34 reconstructed gate positions and K125/HS140 profile remain the source for the simulation.
+
 The Zakopane K125 / HS140 profile uses FIS winter certificate 105/POL, issued on 9 December 2022 and valid through 30 April 2028. Pass `hills/zakopane.json` to the app to load it. The window labels the geometry as approximate because the certificate supplies dimensions and angles, while the engine needs a continuous surface. [FIS winter certificate](https://www.fis-ski.com/DB/v2/download/homologation/34895/certificate)
 
 ## Geometry

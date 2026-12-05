@@ -4,6 +4,8 @@
 #include "instance.vert.spv.hpp"
 #include "shadow.vert.spv.hpp"
 #include "shadow_instance.vert.spv.hpp"
+#include "athlete.vert.spv.hpp"
+#include "athlete_shadow.vert.spv.hpp"
 #include "sky.vert.spv.hpp"
 #include "sky.frag.spv.hpp"
 
@@ -38,11 +40,15 @@ void Renderer::create_shader_modules() {
     m_instance_vert_module = make_shader(m_device, shaders::k_instance_vert_spv);
     m_shadow_vert = make_shader(m_device, shaders::k_shadow_vert_spv);
     m_shadow_instance_vert = make_shader(m_device, shaders::k_shadow_instance_vert_spv);
+    m_athlete_vert = make_shader(m_device,shaders::k_athlete_vert_spv);
+    m_athlete_shadow_vert = make_shader(m_device,shaders::k_athlete_shadow_vert_spv);
     m_sky_vert = make_shader(m_device, shaders::k_sky_vert_spv);
     m_sky_frag = make_shader(m_device, shaders::k_sky_frag_spv);
 }
 
 void Renderer::destroy_shader_modules() noexcept {
+    vkDestroyShaderModule(m_device,m_athlete_vert,nullptr);
+    vkDestroyShaderModule(m_device,m_athlete_shadow_vert,nullptr);
     vkDestroyShaderModule(m_device,m_shadow_vert,nullptr);
     vkDestroyShaderModule(m_device,m_shadow_instance_vert,nullptr);
     vkDestroyShaderModule(m_device, m_sky_frag, nullptr);
@@ -71,6 +77,9 @@ void Renderer::destroy_pipeline_layout() noexcept {
 }
 
 void Renderer::destroy_pipeline() noexcept {
+    vkDestroyPipeline(m_device,m_athlete_pipeline,nullptr);
+    vkDestroyPipeline(m_device,m_athlete_shadow_pipeline,nullptr);
+    m_athlete_pipeline = m_athlete_shadow_pipeline = VK_NULL_HANDLE;
     vkDestroyPipeline(m_device,m_shadow_pipeline,nullptr);
     vkDestroyPipeline(m_device,m_shadow_instance_pipeline,nullptr);
     m_shadow_pipeline = m_shadow_instance_pipeline = VK_NULL_HANDLE;
@@ -218,10 +227,26 @@ void Renderer::ensure_pipeline() {
     std::array<VkVertexInputAttributeDescription,5> shadow_attributes{
         instance_attributes[0],instance_attributes[3],instance_attributes[4],
         instance_attributes[5],instance_attributes[6]};
-    shadow_instanced.vertexAttributeDescriptionCount = shadow_attributes.size();
+    shadow_instanced.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(shadow_attributes.size());
     shadow_instanced.pVertexAttributeDescriptions = shadow_attributes.data();
     create(m_shadow_vert,VK_NULL_HANDLE,shadow_static,false,m_shadow_pipeline);
     create(m_shadow_instance_vert,VK_NULL_HANDLE,shadow_instanced,false,m_shadow_instance_pipeline);
+    if (m_athlete.index_count) {
+        const std::array bindings{static_binding, VkVertexInputBindingDescription{1,sizeof(SkinInfluence),VK_VERTEX_INPUT_RATE_VERTEX}};
+        const VkVertexInputAttributeDescription joints{4,1,VK_FORMAT_R16G16B16A16_UINT,offsetof(SkinInfluence,joints)};
+        const VkVertexInputAttributeDescription weights{5,1,VK_FORMAT_R32G32B32A32_SFLOAT,offsetof(SkinInfluence,weights)};
+        const std::array visible{static_attributes[0], static_attributes[1], static_attributes[2], joints, weights};
+        const std::array caster{static_attributes[0], joints, weights};
+        auto skin = static_vertices;
+        skin.vertexBindingDescriptionCount = static_cast<std::uint32_t>(bindings.size());
+        skin.pVertexBindingDescriptions = bindings.data();
+        skin.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(visible.size());
+        skin.pVertexAttributeDescriptions = visible.data();
+        create(m_athlete_vert,m_frag_module,skin,false,m_athlete_pipeline);
+        skin.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(caster.size());
+        skin.pVertexAttributeDescriptions = caster.data();
+        create(m_athlete_shadow_vert,VK_NULL_HANDLE,skin,false,m_athlete_shadow_pipeline);
+    }
     m_pipeline_format = format;
 }
 

@@ -24,3 +24,5 @@ file(GENERATE OUTPUT "$<TARGET_FILE_DIR:skoki_app>/hills/environments/zakopane-w
 
 configure_file("${PROJECT_SOURCE_DIR}/data/hills/environments/krokiew-dem.png"
                "${CMAKE_CURRENT_BINARY_DIR}/hills/environments/krokiew-dem.png" COPYONLY)
+
+configure_file("${PROJECT_SOURCE_DIR}/data/models/jumper.glb" "${CMAKE_CURRENT_BINARY_DIR}/models/jumper.glb" COPYONLY)

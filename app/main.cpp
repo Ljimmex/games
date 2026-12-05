@@ -359,11 +359,11 @@ int main(int argc, char** argv) {
         std::optional<ski::scene::JumperModel> jumper;
         if (easy_mode.has_value()) {
             if (definition.gates.empty()) throw std::invalid_argument("Jump mode requires a start gate");
-            jump_config.gateNumber = definition.gates.front().number;
+            jump_config.gateNumber = definition.start_gate().number;
             jump.emplace(definition, jump_config);
-            jumper = ski::scene::add_jumper(scene);
-            scene.instance_batches[jumper->batch].instances =
-                ski::scene::pose_jumper(*jumper, jump->snapshot(), false);
+            if (!base) throw std::runtime_error(SDL_GetError());
+            jumper = ski::scene::add_jumper(scene, std::filesystem::path(base)/"models"/"jumper.glb",
+                                             ski::scene::start_seat(profile,definition.start_gate()),jump->snapshot());
         }
         const auto make_renderer = [&](ski::render::SceneData data) {
             return ski::render::Renderer(
@@ -398,6 +398,7 @@ int main(int argc, char** argv) {
         auto jump_camera = side_camera ? JumpCamera::Side : JumpCamera::Free;
         if (jump) loop.set_right_drag_capture(jump_camera == JumpCamera::Free);
         const auto gate_position = jump ? glm::vec3(jump->snapshot().position) : glm::vec3{};
+        const bool gate_terrace = definition.environment && definition.environment->inrunPrefab == "zakopane.gate-terrace";
         std::optional<ski::app::JumpGraphs> graphs;
         if (jump) {
             graphs.emplace(vk);
@@ -415,12 +416,10 @@ int main(int argc, char** argv) {
             const bool stationary = state == physics::JumpState::OnGate || physics::terminal(state);
             const auto pose = jump->interpolated(stationary ? 1.0 : alpha);
             if (!stationary || last_pose_state != state) {
-                auto instances = ski::scene::pose_jumper(*jumper, pose, jump->show_takeoff_cue(*easy_mode));
-                if (frames) scene.instance_batches[jumper->batch].instances = instances;
-                renderer.set_instances(jumper->batch, std::move(instances));
+                renderer.set_athlete_pose(ski::scene::pose_jumper(*jumper, pose, jump->show_takeoff_cue(*easy_mode)));
                 last_pose_state = state;
             }
-            renderer.set_view(ski::app::jump_view(jump_camera, pose, gate_position, profile, camera.view()));
+            renderer.set_view(ski::app::jump_view(jump_camera, pose, gate_position, profile, camera.view(), gate_terrace));
         };
         if (frames) {
             std::function<void()> animate;

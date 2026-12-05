@@ -12,16 +12,21 @@ enum class JumpCamera { Side, Follow, Gate, TV, Free };
 inline constexpr std::array camera_names{"Side", "Follow", "Gate", "TV", "Free"};
 
 inline glm::mat4 jump_view(JumpCamera camera, const sim::physics::JumpSnapshot& pose,
-                           glm::vec3 gate, const sim::hill::HillProfile& profile, const glm::mat4& free_view) {
+                           glm::vec3 gate, const sim::hill::HillProfile& profile, const glm::mat4& free_view,
+                           bool gate_terrace = false) {
     const glm::vec3 target = glm::vec3(pose.position) + glm::vec3(0, .8f, 0);
     glm::vec3 eye{};
     const double x = pose.position.x;
     switch (camera) {
     case JumpCamera::Free:
         return free_view;
-    case JumpCamera::Side:
-        eye = target + glm::vec3(-.6f, 2.f, 8.f);
+    case JumpCamera::Side: {
+        const glm::vec3 side{-.6f, 2.f, 8.f};
+        // Look along the numbered steps, then return smoothly to the tracking side view.
+        const float departure = glm::smoothstep(0.f, 14.f, float(x) - gate.x);
+        eye = target + (gate_terrace ? glm::mix(glm::vec3(-1.85f, 1.90f, 6.40f), side, departure) : side);
         break;
+    }
     case JumpCamera::Follow: {
         const float angle = static_cast<float>(std::atan2(pose.velocity.y, pose.velocity.x));
         eye = target + glm::vec3(-6.f * std::cos(angle), 2.8f - 6.f * std::sin(angle), 2.f);

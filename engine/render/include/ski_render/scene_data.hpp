@@ -27,7 +27,18 @@ struct InstanceBatch {
     std::vector<Instance> instances;
 };
 
+struct SkinInfluence {
+    std::array<std::uint16_t,4> joints{};
+    glm::vec4 weights{};
+};
+struct AthletePose {
+    std::array<glm::mat4,14> bones{};
+    bool takeoff_cue = false;
+};
 struct SceneData {
+    sim::hill::MeshData athlete;
+    std::vector<SkinInfluence> skin;
+    AthletePose athlete_pose;
     sim::hill::MeshData terrain;
     std::vector<sim::hill::MeshData> markings;
     std::vector<Material> materials;
@@ -69,6 +80,7 @@ inline std::uint32_t scene_draw_call_count(const SceneData& scene) {
     std::uint32_t count = scene.terrain.indices.empty() ? 0u : 1u;
     for (const auto& marking : scene.markings)
         if (!marking.indices.empty()) ++count;
+    if (!scene.athlete.indices.empty()) ++count;
     return count + static_cast<std::uint32_t>(plan_instance_draws(scene).size());
 }
 
