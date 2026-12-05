@@ -103,25 +103,27 @@ TEST_CASE("Zakopane winter profile reproduces the homologation and competition a
     REQUIRE(def.headFactor == 10.8);
     REQUIRE(def.tailFactor == 16.2);
 
-    REQUIRE_THAT(hill.inrun_length(), WithinAbs(97.8, .001));
+    REQUIRE_THAT(hill.inrun_length(), WithinAbs(92.42, .001));
     REQUIRE(def.gates.size() == 34);
     for (const auto& gate : def.gates) {
         const double s = gate.sInrunMeters;
-        REQUIRE_THAT(s, WithinAbs((34 - gate.number) * 20.8 / 33, .00001));
+        REQUIRE_THAT(s, WithinAbs((34 - gate.number) * .54, .00001));
         REQUIRE_THAT(hill.inrun_s_at_x(hill.inrun_x_at_s(s)), WithinAbs(s, .00001));
     }
     const double degrees = 180 / std::numbers::pi;
     REQUIRE_THAT(hill.inrun().angle_radians(hill.inrun().min_x()) * degrees, WithinAbs(-35, .001));
-    REQUIRE_THAT(hill.inrun().angle_radians(0) * degrees, WithinAbs(-11, .001));
+    REQUIRE_THAT(hill.inrun().angle_radians(0) * degrees, WithinAbs(-11.5, .001));
     const auto& table = def.inrun.at(def.inrun.size() - 2);
-    REQUIRE_THAT(std::hypot(table.x, table.y), WithinAbs(6.5, .001));
+    REQUIRE_THAT(std::hypot(table.x, table.y), WithinAbs(6.75, .001));
+    REQUIRE_THAT(hill.inrun_s_at_x(table.x) - hill.inrun_s_at_x(-41.415882),
+                 WithinAbs(93 * 23.5 * std::numbers::pi / 180, .0001));
     REQUIRE(hill.sample_height(0) == -3.13);
-    REQUIRE_THAT(hill.sample_height(107.76), WithinAbs(-62.37, .001));
-    REQUIRE(hill.outrun().sample(hill.outrun().min_x()).y == -89.11);
+    REQUIRE_THAT(hill.sample_height(107.64), WithinAbs(-62.32, .001));
+    REQUIRE_THAT(hill.outrun().sample(hill.outrun().min_x()).y, WithinAbs(-89.681499, .001));
 
     struct Station { double x, distance, angle; };
-    for (const auto& station : {Station{94.759724, 109, -37}, Station{107.76, 125, -34.3},
-                                Station{120.367059, 140, -31.3}}) {
+    for (const auto& station : {Station{91.101963, 105, -37.2}, Station{107.64, 125, -34.2},
+                                Station{120.850013, 140, -32.0}}) {
         const double x = station.x, y = hill.sample_height(x);
         const auto hit = hill.sweep_contact({x, y + 1, 0}, {x, y - 1, 0});
         REQUIRE(hit.has_value());

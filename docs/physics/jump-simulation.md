@@ -75,11 +75,11 @@ foreach ($timing in 'coast','ideal','late') {
 
 | Input | Timing error | Impulse | Landing distance |
 | --- | ---: | ---: | ---: |
-| Coast | — | 0 N·s | 36.84 m |
-| Ideal target | +3.16 ms | 250.24 N·s | 120.77 m |
-| Late target | +103.16 ms | 36.07 N·s | 44.48 m |
+| Coast | — | 0 N·s | 31.46 m |
+| Ideal target | +6.18 ms | 243.76 N·s | 97.43 m |
+| Late target | +97.85 ms | 47.44 N·s | 38.86 m |
 
-All three runs reach the lip at 89.708 km/h. Distances use the neutral flight posture in still air.
+All three runs reach the lip at 87.622 km/h. Distances use the neutral flight posture in still air.
 
 ## Aerodynamic flight (PHYS-04)
 
@@ -107,9 +107,9 @@ foreach ($wind in -3,0,3) {
 
 | Wind | Lip speed | Landing distance |
 | --- | ---: | ---: |
-| 3 m/s tailwind | 89.708 km/h | 101.35 m |
-| Calm | 89.708 km/h | 120.77 m |
-| 3 m/s headwind | 89.708 km/h | 138.42 m |
+| 3 m/s tailwind | 87.622 km/h | 81.35 m |
+| Calm | 87.622 km/h | 97.43 m |
+| 3 m/s headwind | 87.622 km/h | 119.69 m |
 
 `last_flight_loads()` exposes the last airborne force evaluation in newtons, the capped airspeed in m/s, the angle of attack in radians and the coefficient pair. The regression suite checks force directions, speed-squared scaling, ski opening, stall, reversed and zero flow, bounded bank, and the same takeoff in opposing winds.
 
@@ -127,7 +127,7 @@ These are provisional gameplay parameters. A successful telemark staggers the bo
 
 After touchdown the skier carries forward tangential speed, follows the hill surface and uses the remainder of the contact tick to glide. Braking on the outrun reduces horizontal speed to zero at the end of the course. Full lateral input (magnitude above 0.95) can cause a physical fall during the glide. For judging, combine the terminal state with `fall_line_status()`. A fall before or exactly on a verified line is in the judged section. A fall beyond it is outside. A missing line produces `Unverified`, including on the current Zakopane profile. [FIS ICR, §§417.4 and 431.2.3](https://assets.fis-ski.com/f/252177/x/c67426c343/icr-ski-jumping-2024_e_clean.pdf)
 
-To reproduce a telemark on gate 14, press on tick 1160 at 120 FPS. Contact occurs at 9.851342 s with 193 ms of lead. Raw distance is 120.765244 m and the awarded distance is 120.5 m. Omitting the last argument gives a parallel landing at the same distance.
+To reproduce a telemark on gate 14, press on tick 1069 at 120 FPS. Contact occurs at 9.095424 s with about 195 ms of lead. Raw distance is 97.429650 m and the awarded distance is 97.0 m. Omitting the last argument gives a parallel landing at the same distance.
 
 ```powershell
 .\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 120 18 14 ideal 0 1160
@@ -175,7 +175,7 @@ foreach ($gate in 13,14,15) {
 }
 ```
 
-With the default coefficients, the three runs produce 89.335, 89.708 and 90.078 km/h respectively. These are simulation results.
+With the default coefficients, the three runs produce 87.291486, 87.622090 and 87.950818 km/h respectively. These are simulation results.
 
 ## Automated coverage
 

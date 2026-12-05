@@ -53,14 +53,14 @@ TEST_CASE("One-ski takeoffs lose impulse and turn towards the pushing ski", "[ph
 TEST_CASE("Telemark uses the airborne press edge and fractional touchdown time", "[phys-05]") {
     const auto hill = ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
     JumpSimulation sim(hill, {.gateNumber = 14});
-    int press_tick = 1160;
+    int press_tick = 1069;
     LandingStyle expected = LandingStyle::Parallel;
     SECTION("timed press") { expected = LandingStyle::Telemark; }
-    SECTION("too early and held") { press_tick = 1100; }
-    SECTION("too late") { press_tick = 1182; }
-    SECTION("after landing") { press_tick = 1184; }
+    SECTION("too early and held") { press_tick = 1009; }
+    SECTION("too late") { press_tick = 1091; }
+    SECTION("after landing") { press_tick = 1093; }
     SECTION("held from gate") { press_tick = 1; }
-    for (int tick = 1; tick <= 1183; ++tick) {
+    for (int tick = 1; tick <= 1092; ++tick) {
         const auto lead = sim.estimated_time_to_lip();
         sim.advance_tick({.start = true, .telemark = tick >= press_tick,
                           .takeoff = lead && *lead <= ideal_lead_seconds});
@@ -71,11 +71,11 @@ TEST_CASE("Telemark uses the airborne press edge and fractional touchdown time",
     REQUIRE(result.timeSeconds > sim.snapshot().time - fixed_dt);
     REQUIRE(result.timeSeconds < sim.snapshot().time);
     REQUIRE(result.position.y == sim.profile().sample_height(result.position.x));
-    REQUIRE_THAT(*result.rawDistanceMeters, WithinAbs(120.765244, 1e-6));
-    REQUIRE(result.distanceMeters == 120.5);
+    REQUIRE_THAT(*result.rawDistanceMeters, WithinAbs(97.429650, 1e-6));
+    REQUIRE(result.distanceMeters == 97.0);
     REQUIRE_FALSE(result.inMeasurementRange.has_value());
     REQUIRE(sim.fall_line_status() == FallLineStatus::Unverified);
-    if (press_tick == 1 || press_tick > 1183) REQUIRE_FALSE(result.telemarkLeadSeconds);
+    if (press_tick == 1 || press_tick > 1092) REQUIRE_FALSE(result.telemarkLeadSeconds);
     else REQUIRE_THAT(*result.telemarkLeadSeconds,
                       WithinAbs(result.timeSeconds - (press_tick - 1) * fixed_dt, 1e-12));
     REQUIRE(sim.snapshot().position.x > result.position.x);

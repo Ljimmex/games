@@ -5,6 +5,7 @@
 #include "ski_scene/start_seat.hpp"
 #include "sign_glyph.hpp"
 #include "ski_scene/hill_environment.hpp"
+#include "hill_props.hpp"
 #include <glm/geometric.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <algorithm>
@@ -26,6 +27,7 @@ const V sign_blue{0.09, 0.34, 0.72};
 const V timber{0.44, 0.23, 0.11}, red{0.92, 0.045, 0.05}, blue{.095,.20,.29};
 const V pine{0.045, 0.22, 0.16}, rock{0.22, 0.31, 0.34};
 const V safety{0.10, 0.58, 0.24};
+const V plastic{0.07, 0.26, 0.08};
 
 // A small board with readable glyphs facing the default +z side camera.
 void board(MeshData& mesh, V foot, std::string_view text, V ink, float pixel) {
@@ -316,11 +318,23 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
     render::SceneData scene;
     auto& mesh = scene.terrain;
     mesh = tessellate(p);
+    const bool terrace = def.environment && def.environment->inrunPrefab == "zakopane.gate-terrace";
     for (auto& vertex : mesh.vertices) {
         vertex.color = vertex.position.x < 0 ? ice : snow;
         vertex.packed_snow = 1.f;
     }
-    const bool terrace = def.environment && def.environment->inrunPrefab == "zakopane.gate-terrace";
+    if (terrace) {
+        // The reference hill carries a green plastic mat over the whole
+        // landing and outrun, with the snow only on the side aprons.
+        for (auto surface : {Surface::Landing, Surface::Outrun}) {
+            const auto range = mesh.surfaces[static_cast<std::size_t>(surface)];
+            for (auto i = range.first; i < range.first + range.count; ++i) {
+                auto& vertex = mesh.vertices[mesh.indices[i]];
+                vertex.color = plastic;
+                vertex.packed_snow = .18f;
+            }
+        }
+    }
     if (terrace)
         add_gate_terrace(mesh, p, def);
     else
@@ -376,14 +390,17 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
             face(mesh, pt(a, y + .4, za), pt(b, y, zb), pt(b, y + .08, zb), pt(a, y + .48, za), red);
         }
     }
-    auto at = landing.sample(std::lerp(landing.min_x(), landing.max_x(), .41));
-    tower(mesh, pt(at, -.3, -at.width * .5 - 4), 5);
-    const auto stand = p.outrun().sample(std::midpoint(p.outrun().min_x(), p.outrun().max_x()));
-    for (int row = 0; row < 6; ++row) {
-        V foot = pt(stand, -.6, -stand.width * .5 - 2. - row * 1.3);
-        float h = .65f + row * .65f;
-        box(mesh, foot, {12, h, 1.35}, steel);
-        box(mesh, foot + V(0, h, 0), {12, .22, 1.36}, timber);
+    if (!terrace) {
+        auto at = landing.sample(std::lerp(landing.min_x(), landing.max_x(), .41));
+        tower(mesh, pt(at, -.3, -at.width * .5 - 4), 5);
+        const auto stand =
+            p.outrun().sample(std::midpoint(p.outrun().min_x(), p.outrun().max_x()));
+        for (int row = 0; row < 6; ++row) {
+            V foot = pt(stand, -.6, -stand.width * .5 - 2. - row * 1.3);
+            float h = .65f + row * .65f;
+            box(mesh, foot, {12, h, 1.35}, steel);
+            box(mesh, foot + V(0, h, 0), {12, .22, 1.36}, timber);
+        }
     }
     scene.materials = {
         {{1.f, 1.f, 1.f, 1.f}, {0.f, 0.f, .5f, .5f}},
@@ -402,6 +419,7 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
         trees.instances.push_back({transform, placement.material});
     }
     scene.instance_batches.push_back(std::move(trees));
+    if (terrace) add_stadium_props(scene, p, seed);
     if (reference) add_landscape(scene, p, def.environment->heightmap, seed, terrace);
     return scene;
 }

@@ -1,4 +1,6 @@
-# Skoki narciarskie 2026/2027
+<img src="data/assets/nordleap-logo.png" alt="NordLeap" width="240">
+
+# NordLeap
 
 Niezależny symulator skoków narciarskich w **C++20** i **Vulkan 1.3+** dla Windows i Linux.
 
@@ -110,7 +112,7 @@ Po zbudowaniu wersji Windows Debug uruchom z katalogu projektu:
 .\build\windows-debug\app\skoki_app.exe .\build\windows-debug\app\hills\zakopane.json
 ```
 
-Profil zimowy wykorzystuje wymiary certyfikatu FIS 105/POL. Tytuł okna wskazuje przybliżoną geometrię. Pochodzenie wymiarów, sposób rozmieszczenia 34 belek i ograniczenia pomiaru opisuje [raport techniczny](docs/hills/zakopane.md).
+Geometria sportowa korzysta z dostarczonego opisu DSJ4 `Zakopane-HS140-POL-106-v4.xml`: najazd 92,42 m, 34 belki co 0,54 m, zeskok P105/K125/HS140 i płaski wybieg. Certyfikat FIS 105/POL nadal określa oficjalną tożsamość obiektu i współczynniki konkursu, a tytuł okna zaznacza przybliżoną rekonstrukcję. [Profil, źródła i różnice](docs/hills/zakopane.md) · [taras](docs/graphics/dsj4-final-gate.jpg) · [stadion](docs/graphics/dsj4-final-venue.jpg).
 
 ### HILL-07 — odwrotna mapa odległości
 
@@ -163,7 +165,7 @@ W locie z kamerą boczną **W/S** opuszcza lub unosi dzioby nart, a **A/D** prze
 
 ### PHYS-05 — lądowanie i wybieg
 
-Naciśnij **T** lub wschodni przycisk pada **80–350 ms przed kontaktem** ze śniegiem, aby wykonać telemark. Przy stabilnym lądowaniu bez telemarku skoczek ląduje obunóż. Zbyt twardy kontakt, duży błąd pochylenia nart lub nadmierny przechył powodują upadek. Wynik w tytule okna pokazuje odległość z chwili lądowania, zaokrągloną w dół do 0,5 m. Skoczek jedzie dalej aż do zatrzymania na wybiegu. [Kryteria i przykład skoku na 120,5 m](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
+Naciśnij **T** lub wschodni przycisk pada **80–350 ms przed kontaktem** ze śniegiem, aby wykonać telemark. Przy stabilnym lądowaniu bez telemarku skoczek ląduje obunóż. Zbyt twardy kontakt, duży błąd pochylenia nart lub nadmierny przechył powodują upadek. Wynik w tytule okna pokazuje odległość z chwili lądowania, zaokrągloną w dół do 0,5 m. Skoczek jedzie dalej aż do zatrzymania na wybiegu. [Kryteria i przykład skoku na 97,0 m](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
 
 ### PHYS-06 — sterowanie myszą, kamery i wykresy
 

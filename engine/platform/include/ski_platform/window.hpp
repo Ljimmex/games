@@ -10,7 +10,7 @@ struct WindowSize {
 };
 
 struct WindowConfig {
-    std::string title   = "Skoki narciarskie 2026/2027";
+    std::string title   = "NordLeap";
     int32_t     width   = 1280;
     int32_t     height  = 720;
     bool        resizable   = true;

@@ -16,6 +16,7 @@
 #include "ski_sim/hill/mesh_data.hpp"
 
 #include <SDL3/SDL.h>
+#include <stb_image.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -323,7 +324,7 @@ int main(int argc, char** argv) {
                   << ski::render::scene_draw_call_count(scene) << " draw calls\n";
 
         ski::platform::WindowConfig cfg;
-        cfg.title  = "Skoki narciarskie 2026/2027  |  " + definition.id;
+        cfg.title  = "NordLeap  |  " + definition.id;
         if (definition.reference && definition.reference->approximateGeometry)
             cfg.title += " | Approximate profile";
         cfg.width  = 1280;
@@ -331,6 +332,19 @@ int main(int argc, char** argv) {
         if (SDL_getenv("SKI_GFX_1080P")) { cfg.width = 1920; cfg.height = 1080; }
 
         loop.create_window(cfg);
+        if (base) {
+            const auto icon_path = std::filesystem::path(base) / "assets" / "nordleap-logo.png";
+            int icon_w = 0, icon_h = 0, icon_channels = 0;
+            if (unsigned char* pixels = stbi_load(icon_path.string().c_str(),
+                                                  &icon_w, &icon_h, &icon_channels, 4)) {
+                if (SDL_Surface* icon = SDL_CreateSurfaceFrom(
+                        icon_w, icon_h, SDL_PIXELFORMAT_RGBA32, pixels, icon_w * 4)) {
+                    SDL_SetWindowIcon(static_cast<SDL_Window*>(loop.window().native_handle()), icon);
+                    SDL_DestroySurface(icon);
+                }
+                stbi_image_free(pixels);
+            }
+        }
         loop.window().set_title(cfg.title + (side_camera ? " | Side [C]" : " | Free [C]"));
 
         // VK-01: instance + debug messenger + surface + GPU selection.

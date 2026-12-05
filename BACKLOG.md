@@ -1,4 +1,4 @@
-# Backlog Produkcyjny — Skoki narciarskie 2026/2027
+# Backlog Produkcyjny — NordLeap
 
 Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).pdf](01_Skoki_narciarskie_Dokumentacja_projektu%20(2).pdf) oraz [02_Skoki_narciarskie_Roadmap.pdf](02_Skoki_narciarskie_Roadmap.pdf) (wydanie bazowe 1.0 z 29.11.2026, aktualizacja planu 1.2 z 30.11.2026).
 **Zasada pracy:** jedno zadanie = mały commit + test + dowód ukończenia (log, zrzut ekranu lub wynik CLI). Nie rozpoczynaj zadania z niespełnioną zależnością.
@@ -106,6 +106,7 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **DoD:** Raport różnic i źródeł; poprawne K/HS, belki i kąty względem danych źródłowych.
   - **Rozszerzenie 1.1:** Pozyskaj także położenie sportowej fall line, zakres pomiaru i metadane pochodzenia. Przybliżenie oznacz w profilu.
   - **Wynik:** [Profil zimowy i raport źródeł](docs/hills/zakopane.md). Do potwierdzenia pozostają współrzędna linii upadku wyznaczonej przez jury i granice pomiaru organizatora. Oba pola mają wartość `null`.
+  - **Aktualizacja DSJ4:** Geometria korzysta z `Zakopane-HS140-POL-106-v4.xml`: 92,42 m najazdu, R93, stół 6,75 m, belki co 0,54 m, P105/K125/HS140 i płaski wybieg. Dodano taras, igelit i elementy stadionu oraz finalne ujęcia. Windows Debug/Release CTest 3/3, headless 2/2; Release 120 klatek z zerem błędów walidacji i alokacji VMA.
 
 - [x] **HILL-07 — Odwrotna mapa odległości** `P0` · *Zależy od: HILL-04* · *Złożoność: S*
   - **Cel:** Wystawić jedną konwersję metrów sportowych na przekrój zeskoku.
@@ -151,20 +152,20 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
 - [x] **PHYS-02 — Fizyka najazdu i przejścia przez próg** `P0` · *Zależy od: PHYS-01*
   - **Zakres:** Pozycja `s` po krzywej najazdu, prędkość styczna `v`, przyspieszenie `g·sin(α) − μ·g·cos(α) − opór/m`, integracja półjawnym Eulerem. Belka ustawia początkowe `s`, nie gotową prędkość.
   - **DoD:** Wyższy numer belki (dłuższy najazd) daje wyższą prędkość na progu (w km/h) w identycznych warunkach.
-  - **Weryfikacja:** Prędkość rośnie na każdej z 34 belek Zakopanego. Dla belek 13–15 wynosi kolejno 89,34, 89,71 i 90,08 km/h. [Model, parametry i komenda porównawcza](docs/physics/jump-simulation.md).
+  - **Weryfikacja:** Prędkość rośnie na każdej z 34 belek Zakopanego. Dla belek 13–15 wynosi kolejno 87,291, 87,622 i 87,951 km/h. [Model, parametry i komenda porównawcza](docs/physics/jump-simulation.md).
 - [x] **PHYS-03 — Okno wybicia i sylwetka kinematyczna** `P0` · *Zależy od: PHYS-02*
   - **Zakres:** Okno czasowe wybicia (widoczne w trybie łatwym, ukryte w trudnym), impuls zależny od błędu czasowego i cech zawodnika, kinematyczna sylwetka skoczka i nart.
   - **DoD:** Idealne vs spóźnione wybicie daje wyraźnie inną trajektorię i odległość bez teleportacji.
-  - **Weryfikacja:** Zakopane, belka 14, ta sama prędkość na progu 89,71 km/h. Po dodaniu aerodynamiki PHYS-04 skok bliski optimum daje 120,77 m, a spóźniony 44,48 m. [Model i procedura testu](docs/physics/jump-simulation.md#timing-the-takeoff-phys-03).
+  - **Weryfikacja:** Zakopane, belka 14, ta sama prędkość na progu 87,622 km/h. Po dodaniu aerodynamiki PHYS-04 skok bliski optimum daje 97,43 m, a spóźniony 38,86 m. [Model i procedura testu](docs/physics/jump-simulation.md#timing-the-takeoff-phys-03).
 - [x] **PHYS-04 — Lot aerodynamiczny (`CL` / `CD`)** `P0` · *Zależy od: PHYS-03*
   - **Zakres:** Prędkość względem powietrza `u = v − W`, siły nośna i oporu z krzywych zależnych od kąta natarcia i rozstawu nart, grawitacja, ograniczenia i tłumienie balansu bocznego, `safeNormalize` i clamp prędkości.
   - **DoD:** Stabilny lot bez wybuchów numerycznych i `NaN` w skrajnych kątach natarcia.
-  - **Weryfikacja:** Windows Debug CTest 3/3, headless 2/2. Testy objęły kąty od −180° do 180°, zerowy i odwrócony przepływ, skrajny wiatr i samoczynny powrót z przechyłu. Zakopane, belka 14: 101,35 m przy wietrze w plecy 3 m/s, 120,77 m w ciszy i 138,42 m pod narty 3 m/s; wszystkie przy 89,708 km/h na progu. Aplikacja 1600 klatek z walidacją synchronizacji bez błędów i bez aktywnych alokacji VMA. [Model i wyniki](docs/physics/jump-simulation.md#aerodynamic-flight-phys-04).
+  - **Weryfikacja:** Windows Debug CTest 3/3, headless 2/2. Testy objęły kąty od −180° do 180°, zerowy i odwrócony przepływ, skrajny wiatr i samoczynny powrót z przechyłu. Zakopane, belka 14: 81,35 m przy wietrze w plecy 3 m/s, 97,43 m w ciszy i 119,69 m pod narty 3 m/s; wszystkie przy 87,622 km/h na progu. Aplikacja 1600 klatek z walidacją synchronizacji bez błędów i bez aktywnych alokacji VMA. [Model i wyniki](docs/physics/jump-simulation.md#aerodynamic-flight-phys-04).
 - [x] **PHYS-05 — Lądowanie, telemark, upadek i wybieg** `P0` · *Zależy od: PHYS-04*
   - **Zakres:** `swept collision` z profilem zeskoku i interpolacją czasu kontaktu; ocena prędkości normalnej, pochylenia i timingu telemarku (lądowanie telemarkiem, obunóż lub upadek); pomiar odległości z regulaminowym zaokrągleniem; hamowanie na wybiegu.
   - **DoD:** Brak przenikania przez zeskok przy dużych prędkościach; wykrycie linii upadku jako granicy oceny upadku.
   - **Rozszerzenie 1.1:** Udostępnij fakt lądowania, upadku i przekroczenia zweryfikowanej fall line. Brak danych sportowych musi być widoczny dla walidatora rekordów.
-  - **Weryfikacja:** Windows Debug CTest 3/3, headless 2/2. Testy obejmują twarde lądowanie, błędne pochylenie, timing telemarku, zaokrąglenie odległości, hamowanie oraz upadek przed linią, na niej i za nią. Zakopane, belka 14, cisza: 120,765244 m pomiaru i 120,5 m wyniku. [Model lądowania i próba CLI](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
+  - **Weryfikacja:** Windows Debug CTest 3/3, headless 2/2. Testy obejmują twarde lądowanie, błędne pochylenie, timing telemarku, zaokrąglenie odległości, hamowanie oraz upadek przed linią, na niej i za nią. Zakopane, belka 14, cisza: 97,429650 m pomiaru i 97,0 m wyniku. [Model lądowania i próba CLI](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
 - [x] **PHYS-06 — Sterowanie, kamery skoku i debug wykresy** `P0` · *Zależy od: PHYS-05, HILL-05*
   - **Zakres:** Mapowanie wejścia (Spacja: start/wybicie, mysz lub W/S: pochylenie, A/D: balans, przycisk: telemark), reset skoku, kamery (boczna, śledząca, z belki, TV), podstawowe animacje oraz okno Dear ImGui z wykresem `v`, wysokości, kąta natarcia i sił.
   - **DoD:** Gracz potrafi poprawić wynik po kilku próbach; 100 kolejnych skoków bez zawieszenia.

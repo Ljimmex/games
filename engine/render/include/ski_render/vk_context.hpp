@@ -44,7 +44,7 @@ struct GpuInfo {
 class VkContext {
 public:
     struct Config {
-        const char* app_name        = "Skoki narciarskie";
+        const char* app_name        = "NordLeap";
         bool        enable_validation = true;   // auto-forced off if layer absent
     };
 

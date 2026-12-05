@@ -3,7 +3,7 @@
 namespace ski::engine {
 
 std::string_view engine_banner() noexcept {
-    return "Skoki Engine 0.1.0 (C++20 / Vulkan 1.3)";
+    return "NordLeap Engine 0.1.0 (C++20 / Vulkan 1.3)";
 }
 
 } // namespace ski::engine
