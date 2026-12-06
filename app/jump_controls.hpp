@@ -4,8 +4,10 @@
 #include "ski_sim/physics/jump_sim.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 namespace ski::app {
@@ -19,9 +21,25 @@ class JumpControls {
     bool start_{}, takeoff_{}, telemark_{}, parallel_{}, reverse_{}, next_jump_{};
     std::optional<Foot> mouse_takeoff_;
     int chord_ticks_left_{};
-    std::uint64_t first_button_ns_{};
     double mouse_pitch_{};
+    double mouse_sensitivity_ = .008;
+    bool invert_mouse_y_ = false;
 public:
+    void set_mouse_options(double sensitivity, bool invert_y = false) {
+        if (!std::isfinite(sensitivity) || sensitivity <= 0)
+            throw std::invalid_argument("Mouse sensitivity must be finite and positive");
+        mouse_sensitivity_ = sensitivity;
+        invert_mouse_y_ = invert_y;
+    }
+
+    void reset() {
+        const double sensitivity = mouse_sensitivity_;
+        const bool invert_y = invert_mouse_y_;
+        *this = {};
+        mouse_sensitivity_ = sensitivity;
+        invert_mouse_y_ = invert_y;
+    }
+
     void start_or_jump(State state) {
         if (sim::physics::terminal(state)) next_jump_ = true;
         else if (state == State::OnGate && !start_) start_ = true;
@@ -32,7 +50,7 @@ public:
 
     void telemark() { telemark_ = true; reverse_ = false; }
 
-    void button(bool left, bool down, std::uint64_t time_ns, State state) {
+    void button(bool left, bool down, std::uint64_t /*time_ns*/, State state) {
         bool& held = left ? left_ : right_;
         if (held == down) return;
         held = down;
@@ -50,7 +68,6 @@ public:
         }
         if (wait_for_release_) return;
         const bool both = left_ && right_;
-        if (!both) first_button_ns_ = time_ns;
         if (state == State::OnGate && !start_) {
             start_ = true;
             wait_for_release_ = true;
@@ -69,14 +86,18 @@ public:
         }
         if (state != State::Takeoff && state != State::Flight) return;
         if (both) {
-            if (time_ns - first_button_ns_ <= 50'000'000) parallel_ = true;
+            parallel_ = true;
+            telemark_ = false;
         } else {
             telemark_ = true;
             reverse_ = !left;
         }
     }
 
-    void motion(double dy) { mouse_pitch_ = std::clamp(mouse_pitch_ + dy * 0.008, -1.0, 1.0); }
+    void motion(double dy) {
+        const double direction = invert_mouse_y_ ? -1.0 : 1.0;
+        mouse_pitch_ = std::clamp(mouse_pitch_ + dy * mouse_sensitivity_ * direction, -1.0, 1.0);
+    }
 
     sim::physics::JumpInput consume(State state, const platform::InputState& keys,
                                     std::optional<double> time_to_lip = std::nullopt) {

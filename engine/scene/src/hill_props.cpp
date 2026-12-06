@@ -213,7 +213,7 @@ void hill_label(MeshData& m, const HillProfile& profile, double x_start, float z
         for (int row = 0; row < 5; ++row)
             for (int col = 0; col < 3; ++col) {
                 if (!(rows[row] & (1u << col))) continue;
-                const double x0 = x_start + (i * 4 + col) * pixel;
+                const double x0 = x_start + (text.size() * 4 - 1 - (i * 4 + col)) * pixel;
                 const double x1 = x0 + pixel;
                 const double z0 = z_center + (2 - row) * pixel;
                 const double z1 = z0 + pixel;
@@ -237,11 +237,17 @@ void add_stadium_props(render::SceneData& scene, const HillProfile& profile, std
     judge_tower(mesh, landing, std::lerp(landing.min_x(), landing.max_x(), .41), -1);
     back_fence(mesh, landing, -1);
     for (int i = 0; i < 5; ++i)
-        floodlight(mesh, landing, std::min(10.0 + 40.0 * i, landing.max_x() - 4.0), -1);
+        floodlight(mesh, landing, std::lerp(landing.min_x(), landing.max_x(), (i + .5) / 5.), -1);
     for (int i = 0; i < 4; ++i)
         wind_flag(mesh, landing, std::lerp(landing.min_x(), landing.max_x(), .22 + .19 * i), -1,
                   (i % 2) == 0);
-    hill_label(mesh, profile, 55.0, -2.0f, 1.05f, "ZAKOPANE");
+    constexpr std::string_view label = "ZAKOPANE";
+    const double label_width = label.size() * 4 * 1.05;
+    const double label_x = std::min(55.0, std::max(landing.min_x() + 2.,
+                                                   landing.max_x() - label_width - 2.));
+    const float label_pixel = static_cast<float>(std::min(1.05, (landing.max_x() - label_x - 2.) /
+                                                                static_cast<double>(label.size() * 4)));
+    hill_label(mesh, profile, label_x, -2.0f, label_pixel, label);
 
     render::InstanceBatch crowd;
     grandstand(mesh, crowd, scene.materials, outrun, seed);

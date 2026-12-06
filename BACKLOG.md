@@ -105,8 +105,8 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Wprowadzenie profilu Wielkiej Krokwi (K125 / HS140) na bazie dokumentacji homologacyjnej lub jawne oznaczenie profilu jako przybliżony przy braku pełnych danych.
   - **DoD:** Raport różnic i źródeł; poprawne K/HS, belki i kąty względem danych źródłowych.
   - **Rozszerzenie 1.1:** Pozyskaj także położenie sportowej fall line, zakres pomiaru i metadane pochodzenia. Przybliżenie oznacz w profilu.
-  - **Wynik:** [Profil zimowy i raport źródeł](docs/hills/zakopane.md). Do potwierdzenia pozostają współrzędna linii upadku wyznaczonej przez jury i granice pomiaru organizatora. Oba pola mają wartość `null`.
-  - **Aktualizacja DSJ4:** Geometria korzysta z `Zakopane-HS140-POL-106-v4.xml`: 92,42 m najazdu, R93, stół 6,75 m, belki co 0,54 m, P105/K125/HS140 i płaski wybieg. Dodano taras, igelit i elementy stadionu oraz finalne ujęcia. Windows Debug/Release CTest 3/3, headless 2/2; Release 120 klatek z zerem błędów walidacji i alokacji VMA.
+  - **Wynik:** [Profil zimowy i raport źródeł](docs/hills/zakopane.md). Lokalna linia upadku znajduje się na U i jest oznaczona krzakami; do potwierdzenia pozostają granice oficjalnego pomiaru organizatora (`measurementRangeMeters=null`).
+  - **Aktualizacja DSJ4:** Geometria korzysta z `Zakopane-HS140-POL-3666-v14.xml`: 92,42 m najazdu, R93, stół 6,75 m, belki co 0,54 m w poziomie, P105/K125/HS140 i wybieg wznoszący się o 7 m. Dodano import tarasu, konstrukcji i zimowych oznaczeń oraz proceduralny wariant stylistyczny dla K60.
 
 - [x] **HILL-07 — Odwrotna mapa odległości** `P0` · *Zależy od: HILL-04* · *Złożoność: S*
   - **Cel:** Wystawić jedną konwersję metrów sportowych na przekrój zeskoku.
@@ -197,7 +197,7 @@ Backlog opracowany na podstawie [01_Skoki_narciarskie_Dokumentacja_projektu (2).
   - **Zakres:** Maszyna świateł (czerwone, zielone, odliczanie, przerwanie resetujące procedurę), przyczyny przerw w logu, obsługa ręcznych komend jury oraz `Jury AI` (prognoza odległości i podmuchów, histereza, minimalny czas między zmianami belki, skoczkowie testowi po długiej przerwie, progi per event).
   - **DoD:** Przerwanie światła uniemożliwia oddanie skoku i resetuje procedurę; brak zapętlenia decyzji przy zmiennym wietrze.
 - [ ] **RULE-06 — `JudgeService` i statusy skoku** `P0` · *Zależy od: RULE-02, PHYS-05*
-  - **Zakres:** 5 sędziów oceniających lot, lądowanie (po linii upadku) i wybieg z potrąceniami i połówkami punktów, odrzucenie najwyższej i najniższej noty; obsługa statusów `DSQ`, `DNS`, `DNF` (upadek nie wymusza DSQ).
+  - **Zakres:** 5 sędziów oceniających lot, lądowanie (po linii upadku) i wybieg z potrąceniami i połówkami punktów, odrzucenie najwyższej i najniższej noty; obsługa statusów `DSQ`, `DNS`, `DNF` (upadek nie wymusza DSQ). Status `Passed` po przekroczeniu linii umożliwi pokazanie not i przejście do następnego skoku.
   - **DoD:** Testy jednostkowe odrzucania skrajnych not, potrąceń za brak telemarku/upadek oraz statusów.
 
 - [ ] **RULE-07 — Migawka prognozy skoku** `P0` · *Zależy od: RULE-02, RULE-03, RULE-04, RULE-06* · *Złożoność: M*
@@ -668,3 +668,32 @@ Bezpośrednia kolejność zadań do wrzucenia na start do tablicy zadań (odpowi
 ## Epic Graphics Overhaul
 
 Zakopane HS140 jest pierwszą referencją uproszczonego realizmu. [Audyt](GRAPHICS_AUDIT.md) i [zadania implementacyjne GFX-01–20, zależności, testy i status](docs/graphics/ROADMAP.md) rozwijają dotychczasowe etapy VK, HILL, CONTENT, PHYS i QA.
+
+## Epic Flight Physics & Procedural Animation Overhaul
+
+Przebudowa rozwija PHYS-01–07, CONTENT-03, RULE-03/06, AI-02 i REPLAY-01 bez tworzenia równoległych systemów. Kolejność: fundament wejścia i szkieletu, poza i IK, sterowanie lotem, aerodynamika nart, lądowanie, integracja i walidacja. [Audyt i stan etapów](docs/physics/procedural-animation.md).
+
+- [x] **ANIM-01 — Audyt, szkielet, fixed timestep i relative mouse** `P0` · *Zależy od: PHYS-01, PHYS-06*
+  - **Zakres:** Zweryfikuj rzeczywisty GLB, hierarchię, inverse bind matrices i skinning GPU; zachowaj istniejącą mapę 14 kości. Ruch myszy jest względny, zbierany raz na klatkę i niezależny od substepów. Dodaj czułość, odwrócenie Y oraz limit substepów.
+  - **DoD / testy:** Brak mnożenia mouse delta przez dt ani powtarzania go w substepach; reset zachowuje ustawienia; 30/60/144/240 FPS dają ten sam skumulowany ruch; build i regresja PHYS-01–06 przechodzą.
+- [x] **ANIM-02 — Proceduralna poza i dynamika stawów** `P0` · *Zależy od: ANIM-01*
+  - **Zakres:** Dodaj pełny stan docelowy i bieżący stawów, ograniczenia anatomiczne, prędkości kątowe oraz stabilny spring-damper. Każdą klatkę buduj od pozycji referencyjnej, bez narastających macierzy i bez klipów animacyjnych.
+  - **DoD / testy:** Ograniczenia kątów i prędkości działają, kończyny zachowują długość, przejścia są płynne, a wynik jest niezależny od FPS.
+- [ ] **ANIM-03 — IK, wiązania i kontakt nart** `P0` · *Zależy od: ANIM-02*
+  - **Zakres:** Rozbuduj istniejącą analityczną Two-Bone IK o jawnie ustalone mocowania butów i nart, ograniczenia stóp oraz kontakt dziobu, środka i tyłu obu nart.
+  - **DoD / testy:** Buty nie odrywają się od wiązań, narty nie przenikają zeskoku, swept collision zachowuje pomiar odległości i działa przy dużych prędkościach.
+- [ ] **ANIM-04 — Przejście do lotu i aktywne sterowanie ciałem** `P0` · *Zależy od: ANIM-02*
+  - **Zakres:** Rozdziel docelowe pochylenie ciała od orientacji nart; dodaj proceduralne wybicie, kładzenie się na narty, płynny styl V oraz ograniczenia rąk i głowy. Ruch myszy steruje stawami, a nie bezpośrednio całym rootem.
+  - **DoD / testy:** Brak natychmiastowej idealnej pozy; korekty działają przez cały lot; wczesna/agresywna poza pogarsza warunki przez model fizyczny, nie sztuczną karę.
+- [ ] **ANIM-05 — Niezależne narty i rozbudowana aerodynamika** `P0` · *Zależy od: ANIM-04, PHYS-04*
+  - **Zakres:** Dodaj osobny ograniczony stan pitch/yaw/roll obu nart, bezwładność, momenty i kąt natarcia względem lokalnego przepływu. Rozdziel wpływ ciała i nart bez podwójnego naliczania sił. Oscylacje wynikają z dynamiki, nie z sinusa czasu.
+  - **DoD / testy:** Narty reagują na sterowanie i wiatr, zachowują stabilność liczbą, a błędy kształtują trajektorię przez siły i momenty. Parametry prototypowe są jawnie opisane jako niekalibrowane.
+- [ ] **ANIM-06 — Przygotowanie do lądowania i telemark** `P0` · *Zależy od: ANIM-03, ANIM-05, PHYS-05*
+  - **Zakres:** Przewiduj kontakt z profilu, prędkości i orientacji; płynnie przygotowuj tułów, nogi, ramiona i narty. Telemark oraz amortyzacja wynikają z IK i stanu fizycznego, nie wyłącznie z przycisku.
+  - **DoD / testy:** Za wczesne i za późne przygotowanie ma konsekwencje fizyczne; telemark, lądowanie równoległe, upadek i `fall_line_status()` pozostają zgodne z zasadami gry.
+- [ ] **ANIM-07 — Pogoda, trudność, AI i powtórki** `P1` · *Zależy od: ANIM-06, RULE-03, AI-02, REPLAY-01*
+  - **Zakres:** Zasil fizykę płynnym deterministycznym `WindField`; dodaj Arcade/Simulation/Hardcore jako kontrolery, nie ukryte premie do siły. AI używa tych samych wejść i ograniczeń, a powtórka zachowuje seed, wersję i stan.
+  - **DoD / testy:** Pogoda jest powtarzalna, rekompensata nie zmienia trajektorii, AI nie omija fizyki, powtórka nie losuje nowych turbulencji, a tryby mają rozróżnialne rekordy.
+- [ ] **ANIM-08 — Debug HUD, konfiguracja i końcowa walidacja** `P1` · *Zależy od: ANIM-02–07*
+  - **Zakres:** Dodaj diagnostykę pozy, przepływu, momentów i kontaktu, wersjonowane profile fizyki oraz reset konfiguracji. Renderer Vulkan wyłącznie prezentuje wynik symulacji.
+  - **DoD / testy:** Przechodzą testy jednostkowe, integracyjne i wizualne na skoczniach normalnych, dużych i mamucich przy 30/60/144/240 FPS; brak błędów Vulkan Validation Layers i aktywnych alokacji VMA po zamknięciu.

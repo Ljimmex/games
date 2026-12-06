@@ -90,15 +90,15 @@ Oczekiwany wynik: `[VK03] FRAMES OK: 120 frames cleared, 0 validation errors`.
 
 ### SCN-01 — kamera swobodna
 
-WASD porusza kamerą, spacja unosi ją, a lewy Ctrl obniża. Przytrzymaj prawy przycisk myszy, żeby się rozglądać. Esc zamyka aplikację.
+WASD porusza kamerą z prędkością 20 m/s, spacja unosi ją, a lewy Ctrl obniża. Przytrzymaj prawy przycisk myszy, żeby się rozglądać. Esc zamyka aplikację.
 
 ### HILL-03 — widok skoczni
 
-Uruchom `skoki_app`, aby zobaczyć fikcyjną skocznię K60 z kamerą ustawioną z boku i z góry. Aby wczytać inny profil, podaj ścieżkę do JSON jako pierwszy argument, np. `skoki_app data/hills/training_hill.json` z katalogu projektu. Zmiana profilu wymaga ponownego uruchomienia aplikacji. Ostatni odcinek między węzłami najazdu wyznacza stół progu. Dla najazdu opisanego tylko dwoma węzłami próg zajmuje ostatni krok siatki.
+Uruchom `skoki_app`, aby zobaczyć fikcyjną skocznię K60 w stylistyce Zakopanego, z kamerą ustawioną z boku i z góry. Aby wczytać inny profil, podaj ścieżkę do JSON jako pierwszy argument, np. `skoki_app data/hills/training_hill.json` z katalogu projektu. Zmiana profilu wymaga ponownego uruchomienia aplikacji. Ostatni odcinek między węzłami najazdu wyznacza stół progu. Dla najazdu opisanego tylko dwoma węzłami próg zajmuje ostatni krok siatki.
 
 ### HILL-05 — oznaczenia i kamery
 
-Aplikacja startuje z kamery bocznej. **C** przełącza ją na kamerę swobodną i z powrotem. Czerwony pas z tablicą **K** i niebieski z tablicą **HS** odpowiadają odległościom z kalibracji profilu. Krótkie kreski oznaczają kolejne 5 m. Na fikcyjnej skoczni ostatnia czerwona linia na wybiegu to demonstracyjna *fall line*, umieszczona w 65% jego długości poziomej. Belki są ustawione według odległości po łuku najazdu.
+Aplikacja startuje z kamery bocznej. **C** przełącza ją na kamerę swobodną i z powrotem. Czerwony pas z tablicą **K** i niebieski z tablicą **HS** odpowiadają odległościom z kalibracji profilu. Krótkie kreski oznaczają kolejne 5 m. *Fall line* jest przerywanym rzędem ciemnozielonych krzaków; na fikcyjnej skoczni znajduje się demonstracyjnie w 65% długości poziomej wybiegu, a w Zakopanem na początku zeskoku. Belki są ustawione według odległości po łuku najazdu.
 
 Domyślne ziarno otoczenia to `2027`. Aby zmienić rozmieszczenie i wysokość drzew, ustaw zmienną środowiskową `SKI_SCENE_SEED` na liczbę całkowitą z zakresu 0–4294967295.
 
@@ -112,7 +112,7 @@ Po zbudowaniu wersji Windows Debug uruchom z katalogu projektu:
 .\build\windows-debug\app\skoki_app.exe .\build\windows-debug\app\hills\zakopane.json
 ```
 
-Geometria sportowa korzysta z dostarczonego opisu DSJ4 `Zakopane-HS140-POL-106-v4.xml`: najazd 92,42 m, 34 belki co 0,54 m, zeskok P105/K125/HS140 i płaski wybieg. Certyfikat FIS 105/POL nadal określa oficjalną tożsamość obiektu i współczynniki konkursu, a tytuł okna zaznacza przybliżoną rekonstrukcję. [Profil, źródła i różnice](docs/hills/zakopane.md) · [taras](docs/graphics/dsj4-final-gate.jpg) · [stadion](docs/graphics/dsj4-final-venue.jpg).
+Geometria sportowa korzysta z dostarczonego opisu DSJ4 `Zakopane-HS140-POL-3666-v14.xml`: najazd 92,42 m, 34 belki co 0,54 m w poziomie, zeskok P105/K125/HS140 i wybieg wznoszący się o 7 m. Certyfikat FIS 105/POL nadal określa oficjalną tożsamość obiektu i współczynniki konkursu, a tytuł okna zaznacza przybliżoną rekonstrukcję. [Profil, źródła i różnice](docs/hills/zakopane.md).
 
 ### HILL-07 — odwrotna mapa odległości
 
@@ -124,7 +124,7 @@ Geometria sportowa korzysta z dostarczonego opisu DSJ4 `Zakopane-HS140-POL-106-v
 
 ### HILL-09 — profile otoczenia i rejestr prefabów
 
-Opcjonalne pole `environmentProfile` wskazuje osobny JSON z seedem i zarejestrowanymi prefabami otoczenia. Wczytywanie sprawdza zgodność `hillId`, wersję, rewizję, jednostki, zakres seeda oraz identyfikatory rejestru. Stare pliki K60/K30 działają bez zmian. Profil wpływa wyłącznie na wygląd: geometria sportowa, pomiar, homologacja i metadane rekordów pozostają niezależne. [Angielska dokumentacja formatu i migracji](docs/hills/environment-profiles.md).
+Opcjonalne pole `environmentProfile` wskazuje osobny JSON z seedem i zarejestrowanymi prefabami otoczenia. Wczytywanie sprawdza zgodność `hillId`, wersję, rewizję, jednostki, zakres seeda oraz identyfikatory rejestru. K30 działa bez profilu, a K60 używa proceduralnego wariantu Zakopanego. Profil wpływa wyłącznie na wygląd: geometria sportowa, pomiar, homologacja i metadane rekordów pozostają niezależne. [Angielska dokumentacja formatu i migracji](docs/hills/environment-profiles.md).
 
 ### HILL-10 — teren, strefy i wykluczenia
 
@@ -165,12 +165,13 @@ W locie z kamerą boczną **W/S** opuszcza lub unosi dzioby nart, a **A/D** prze
 
 ### PHYS-05 — lądowanie i wybieg
 
-Naciśnij **T** lub wschodni przycisk pada **80–350 ms przed kontaktem** ze śniegiem, aby wykonać telemark. Przy stabilnym lądowaniu bez telemarku skoczek ląduje obunóż. Zbyt twardy kontakt, duży błąd pochylenia nart lub nadmierny przechył powoduje upadek. Wynik w tytule okna pokazuje odległość z chwili lądowania, zaokrągloną w dół do 0,5 m. Kontakt jest sprawdzany na przodzie i tyle obu nart. Skoczek pochyla się przy impulsie, a upadek przechodzi przez przewrót i przewinięcie do zatrzymania zamiast zatrzymywać się w jednej klatce. Skoczek jedzie dalej aż do zatrzymania na wybiegu. [Kryteria i przykład skoku na 94,5 m](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
+Naciśnij **T** lub wschodni przycisk pada **co najmniej 80 ms przed kontaktem** ze śniegiem, aby przygotować telemark. Oba przyciski myszy przygotowują lądowanie obunóż. Brak przygotowania, zbyt twardy kontakt, duży błąd pochylenia nart lub nadmierny przechył powoduje upadek. Wynik w tytule okna pokazuje odległość z chwili lądowania, zaokrągloną w dół do 0,5 m. Kontakt jest sprawdzany na przodzie i tyle obu nart. Skoczek pochyla się przy impulsie, a upadek przechodzi przez przewrót i przewinięcie do zatrzymania zamiast zatrzymywać się w jednej klatce. Skoczek jedzie dalej aż do zatrzymania na wybiegu. [Kryteria i przykład skoku](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
 
 ### PHYS-06 — sterowanie myszą, kamery i wykresy
 
 | Podczas skoku | Sterowanie |
 |---|---|
+| Zmiana belki | Na starcie **`,`** obniża belkę, a **`.`** podnosi ją. Numer belki jest widoczny w tytule okna. |
 | Start z belki | Kliknij jeden przycisk lub oba razem. Puść przyciski przed wybiciem. |
 | Wybicie | LPM + PPM daje pełne wybicie z obu nart. Sam LPM wybija z lewej narty i kieruje skoczka w lewo, sam PPM z prawej i kieruje w prawo. Wybicie z jednej narty daje 70% impulsu przy tym samym timingu. |
 | Sylwetka w locie | Ruch myszy w górę (od siebie) pochyla tułów i nogi ku nartom. Ruch w dół (do siebie) prostuje skoczka. W/S koryguje pochylenie, A/D balans. |

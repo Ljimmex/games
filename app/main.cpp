@@ -1,6 +1,7 @@
 #include <chrono>
 #include "jump_camera.hpp"
 #include "jump_controls.hpp"
+#include "gate_selection.hpp"
 #include "jump_graphs.hpp"
 #include "ski_engine/engine_stub.hpp"
 #include "ski_platform/app_loop.hpp"
@@ -411,7 +412,7 @@ int main(int argc, char** argv) {
         using ski::app::JumpCamera;
         auto jump_camera = side_camera ? JumpCamera::Side : JumpCamera::Free;
         if (jump) loop.set_right_drag_capture(jump_camera == JumpCamera::Free);
-        const auto gate_position = jump ? glm::vec3(jump->snapshot().position) : glm::vec3{};
+        auto gate_position = jump ? glm::vec3(jump->snapshot().position) : glm::vec3{};
         const bool gate_terrace = definition.environment && definition.environment->inrunPrefab == "zakopane.gate-terrace";
         std::optional<ski::app::JumpGraphs> graphs;
         if (jump) {
@@ -456,7 +457,15 @@ int main(int argc, char** argv) {
         std::string last_title;
         const auto restart_jump = [&] {
             jump.emplace(definition, jump_config);
-            controls = {};
+            gate_position = jump->snapshot().position;
+            if (jumper) {
+                const auto gate = std::ranges::find_if(definition.gates, [&](const auto& candidate) {
+                    return candidate.number == jump_config.gateNumber;
+                });
+                jumper->seat_top = ski::scene::start_seat(profile, *gate).contact();
+                jumper->gate_x = static_cast<float>(jump->snapshot().position.x);
+            }
+            controls.reset();
             graphs->reset();
             last_pose_state.reset();
         };
@@ -480,7 +489,8 @@ int main(int argc, char** argv) {
                     title += physics::state_name(state);
                     title += " | ";
                     title += ski::app::camera_names[static_cast<size_t>(jump_camera)];
-                    title += " [1-5] | Graphs [F3]";
+                    title += " [1-5] | Graphs [F3] | Gate " + std::to_string(jump_config.gateNumber);
+                    if (state == physics::JumpState::OnGate) title += " | ,/.: gate";
                     if (state == physics::JumpState::OnGate) title += free_jump_view ? " | Space: start" : " | Click / Space: start";
                     if (state == physics::JumpState::Inrun) title += free_jump_view ? " | Space: jump" : " | L / R: one ski | L+R: both";
                     if (state == physics::JumpState::Flight) title += free_jump_view ? " | T: telemark" : " | Mouse: pitch | L/R: telemark";
@@ -534,10 +544,16 @@ int main(int argc, char** argv) {
                     controls.button(event.button.button == SDL_BUTTON_LEFT, event.type == SDL_EVENT_MOUSE_BUTTON_DOWN,
                                     event.button.timestamp, state);
                 }
-                if (!free_jump_view && event.type == SDL_EVENT_MOUSE_MOTION &&
-                    (state == physics::JumpState::Takeoff || state == physics::JumpState::Flight))
-                    controls.motion(event.motion.yrel);
                 if (event.type != SDL_EVENT_KEY_DOWN || event.key.repeat) return;
+                if ((event.key.scancode == SDL_SCANCODE_COMMA || event.key.scancode == SDL_SCANCODE_PERIOD) &&
+                    state == physics::JumpState::OnGate) {
+                    const int direction = event.key.scancode == SDL_SCANCODE_PERIOD ? 1 : -1;
+                    const auto* selected = ski::app::gate_at_offset(definition, jump_config.gateNumber, direction);
+                    if (selected && selected->number != jump_config.gateNumber) {
+                        jump_config.gateNumber = selected->number;
+                        restart_jump();
+                    }
+                }
                 if (event.key.scancode == SDL_SCANCODE_SPACE) controls.start_or_jump(state);
                 if (event.key.scancode == SDL_SCANCODE_T) controls.telemark();
                 if (event.key.scancode == SDL_SCANCODE_F3) show_graphs = !show_graphs;
@@ -548,7 +564,7 @@ int main(int argc, char** argv) {
                         event.key.scancode - SDL_SCANCODE_1;
                     jump_camera = static_cast<JumpCamera>(selected);
                     if (free_jump_view != (jump_camera == JumpCamera::Free)) {
-                        controls = {};
+                        controls.reset();
                         SDL_SetWindowRelativeMouseMode(sdl_window, false);
                     }
                     loop.set_right_drag_capture(jump_camera == JumpCamera::Free);
@@ -562,6 +578,8 @@ int main(int argc, char** argv) {
                         return;
                     }
                     const auto state = jump->snapshot().state;
+                    if (state == physics::JumpState::Takeoff || state == physics::JumpState::Flight)
+                        controls.motion(input.current.mouse_dy);
                     const bool capture = (state == physics::JumpState::Takeoff || state == physics::JumpState::Flight) &&
                                          SDL_GetKeyboardFocus() == sdl_window;
                     if (capture != SDL_GetWindowRelativeMouseMode(sdl_window))

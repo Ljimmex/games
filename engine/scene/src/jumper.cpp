@@ -20,9 +20,9 @@ render::AthletePose pose_jumper(const JumperModel& rig,const JumpSnapshot& s,boo
     root=glm::rotate(root,float(s.pose.bank),roll_axis);
     const float seated=s.state==JumpState::OnGate ? 1.f : s.state==JumpState::Inrun ?
         1.f-glm::smoothstep(0.f,.85f,float(s.position.x)-rig.gate_x) : 0.f;
-    float upright=.5f*(1.f+float(s.pitch));
-    float shin=std::lerp(.72f,flying?std::lerp(.40f,1.40f,upright):1.40f,extension);
-    float thigh=std::lerp(2.92f,flying?std::lerp(.35f,1.89f,upright):1.89f,extension);
+    float upright=.5f*(1.f+float(s.pose.bodyLean.angle));
+    float shin=std::lerp(.72f,flying?std::lerp(.40f,1.40f,upright):1.40f,extension)+.22f*float(s.pose.knee.angle);
+    float thigh=std::lerp(2.92f,flying?std::lerp(.35f,1.89f,upright):1.89f,extension)-.30f*float(s.pose.knee.angle);
     auto axis=[](float angle){return V(std::cos(angle),std::sin(angle),0);};
     V hip=V(0,.13f,0)+.43f*axis(shin)+.45f*axis(thigh);
     if(seated>0) {
@@ -31,6 +31,7 @@ render::AthletePose pose_jumper(const JumperModel& rig,const JumpSnapshot& s,boo
     }
     float torso=s.state==JumpState::Fall ? std::lerp(.35f,-.85f,float(s.pose.fallProgress)) :
         std::lerp(.40f,flying?std::lerp(.08f,1.20f,upright):.94f,extension);
+    torso+=.12f*float(s.pose.hip.angle);
     torso=std::lerp(torso,1.31f-float(s.pose.skiPitch),seated);
     render::AthletePose pose{};
     pose.takeoff_cue=cue;
@@ -38,7 +39,8 @@ render::AthletePose pose_jumper(const JumperModel& rig,const JumpSnapshot& s,boo
     auto bind=[&](unsigned bone,const glm::mat4& m){pose.bones[bone]=m*rig.inverse_bind[bone];};
     bind(Pelvis,frame(hip,torso-half_pi));
     const auto neck=hip+.54f*axis(torso);
-    const float head_pitch=std::lerp(flying?torso*.40f-.28f:.16f,-float(s.pose.skiPitch)-.05f,seated);
+    const float head_pitch=std::lerp(flying?torso*.40f-.28f:.16f,-float(s.pose.skiPitch)-.05f,seated)
+                          +.5f*float(s.pose.neck.angle);
     bind(Head,frame(neck,head_pitch));
     for(unsigned first : {LThigh,RThigh}) {
         const float side=first==LThigh?-1.f:1.f;
@@ -61,7 +63,8 @@ render::AthletePose pose_jumper(const JumperModel& rig,const JumpSnapshot& s,boo
         auto ski=glm::translate(root,V(ankle.x,.036f,ankle.z));
         bind(first+3,glm::rotate(ski,-side*float(s.pose.skiSpread),V(0,1,0)));
         V shoulder=hip+.49f*axis(torso)+V(0,0,side*.195f);
-        float upper=std::lerp(-2.80f+extension*.28f,-1.34f-float(s.pose.skiPitch),seated);
+        float upper=std::lerp(-2.80f+extension*.28f,-1.34f-float(s.pose.skiPitch),seated)
+                   +.4f*float(s.pose.arm.angle);
         float lower=std::lerp(-2.10f-extension*.55f,-.91f-float(s.pose.skiPitch),seated);
         // Undo the exported A-pose abduction before orienting the arm in the ski frame.
         auto arm=[&](V joint,float angle) {

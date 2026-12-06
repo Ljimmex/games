@@ -7,6 +7,7 @@ add_executable(ski_sim_tests
     test_hill_contact.cpp
     test_hill_mesh.cpp
     test_jump_sim.cpp
+    test_joint_dynamics.cpp
     test_aerodynamics.cpp
 )
 
@@ -21,6 +22,7 @@ configure_file(${CMAKE_SOURCE_DIR}/data/hills/training_hill.json training_hill.j
 configure_file(${CMAKE_SOURCE_DIR}/data/hills/zakopane.json zakopane.json COPYONLY)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/environments)
 configure_file(${CMAKE_SOURCE_DIR}/data/hills/environments/zakopane-winter.json environments/zakopane-winter.json COPYONLY)
+configure_file(${CMAKE_SOURCE_DIR}/data/hills/environments/test-winter.json environments/test-winter.json COPYONLY)
 target_compile_definitions(ski_sim_tests PRIVATE
     SKI_ZAKOPANE_HILL="${CMAKE_CURRENT_BINARY_DIR}/zakopane.json"
     SKI_TEST_HILL="${CMAKE_CURRENT_BINARY_DIR}/test_hill.json"
@@ -73,3 +75,4 @@ if(SKI_BUILD_ENGINE)
 endif()
 
 configure_file(${CMAKE_SOURCE_DIR}/data/hills/environments/krokiew-dem.png environments/krokiew-dem.png COPYONLY)
+configure_file(${CMAKE_SOURCE_DIR}/data/hills/environments/zakopane-v14.glb environments/zakopane-v14.glb COPYONLY)

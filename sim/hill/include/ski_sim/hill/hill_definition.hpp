@@ -27,6 +27,7 @@ struct EnvironmentProfile {
     int version = 1;
     std::uint32_t seed = 2027;
     std::filesystem::path heightmap; // Optional visual DEM, resolved relative to its environment file.
+    std::filesystem::path winterScene; // Static venue and winter markings in hill-local coordinates.
     std::string treePrefab, towerPrefab, standPrefab;
     std::string inrunPrefab;
 };

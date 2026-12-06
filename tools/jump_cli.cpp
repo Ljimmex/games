@@ -23,8 +23,8 @@ int positive_argument(const char* text, const char* name) {
 
 int main(int argc, char** argv) {
     try {
-        if (argc > 8) {
-            std::cerr << "Usage: ski_jump_cli [hill.json] [fps] [seconds] [gate] [coast|early|ideal|late] [headwind_mps] [telemark_tick]\n";
+        if (argc > 9) {
+            std::cerr << "Usage: ski_jump_cli [hill.json] [fps] [seconds] [gate] [coast|early|ideal|late] [headwind_mps] [telemark_tick] [parallel|telemark|none]\n";
             return 2;
         }
         const std::filesystem::path path = argc >= 2 ? argv[1] : "data/hills/test_hill.json";
@@ -47,13 +47,17 @@ int main(int argc, char** argv) {
             throw std::invalid_argument("Takeoff timing must be coast, early, ideal or late");
         const double lead_target = timing == "late" ? 0.025 : ski::sim::physics::ideal_lead_seconds;
         const int telemark_tick = argc >= 8 ? positive_argument(argv[7], "telemark_tick") : 0;
+        const std::string_view landing_mode = argc >= 9 ? argv[8] : "parallel";
+        if (landing_mode != "parallel" && landing_mode != "telemark" && landing_mode != "none")
+            throw std::invalid_argument("Landing must be parallel, telemark or none");
         for (std::int64_t frame = 0; frame < static_cast<std::int64_t>(fps) * seconds &&
              !ski::sim::physics::terminal(simulation.snapshot().state); ++frame) {
             const auto lead = simulation.estimated_time_to_lip();
-            simulation.advance_frame(1.0 / fps, {.start = true, .telemark = telemark_tick > 0 &&
+            simulation.advance_frame(1.0 / fps, {.start = true, .telemark = landing_mode == "telemark" && telemark_tick > 0 &&
                 simulation.snapshot().tick + 1 >= static_cast<std::uint64_t>(telemark_tick),
                 .takeoff = timing == "early" ? simulation.snapshot().state == ski::sim::physics::JumpState::Inrun :
-                           timing != "coast" && lead && *lead <= lead_target});
+                           timing != "coast" && lead && *lead <= lead_target,
+                .parallelLanding = landing_mode == "parallel"});
         }
 
         for (const auto& event : simulation.events()) {

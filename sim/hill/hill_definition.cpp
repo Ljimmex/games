@@ -114,12 +114,15 @@ EnvironmentProfile decode_environment(const Json& data) {
     }
     require(value <= UINT32_MAX, "environment seed exceeds the unsigned 32-bit range");
     environment.seed = static_cast<std::uint32_t>(value);
-    if (data.contains("heightmap")) {
-        const std::filesystem::path file(data.at("heightmap").get<std::string>());
+    const auto local_asset = [&](const char* key) -> std::filesystem::path {
+        if (!data.contains(key)) return {};
+        const std::filesystem::path file(data.at(key).get<std::string>());
         require(!file.empty() && file == file.filename() && !file.has_root_path() &&
-                file != "." && file != "..", "heightmap must be a local filename");
-        environment.heightmap = file;
-    }
+                file != "." && file != "..", std::string(key) + " must be a local filename");
+        return file;
+    };
+    environment.heightmap = local_asset("heightmap");
+    environment.winterScene = local_asset("winterScene");
     const auto& prefabs = data.at("prefabs");
     environment.inrunPrefab = prefabs.value("inrun", std::string{});
     prefabs.at("tree").get_to(environment.treePrefab);
@@ -149,6 +152,7 @@ EnvironmentProfile load_environment(const std::filesystem::path& path, const std
     try {
         auto environment = decode_environment(Json::parse(input));
         if (!environment.heightmap.empty()) environment.heightmap = path.parent_path() / environment.heightmap;
+        if (!environment.winterScene.empty()) environment.winterScene = path.parent_path() / environment.winterScene;
         validate_environment(environment, hill_id);
         return environment;
     } catch (const Json::exception& e) {

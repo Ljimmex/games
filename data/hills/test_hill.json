@@ -4,6 +4,7 @@
   "revision": "1",
   "license": "CC0-1.0",
   "source": "Original fictional geometry for ski_sim tests",
+  "environmentProfile": "environments/test-winter.json",
   "k": 60,
   "hs": 65,
   "basePoints": 60,

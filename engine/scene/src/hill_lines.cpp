@@ -36,6 +36,21 @@ MeshData stripe(const sim::hill::HillProfile& profile, double x, float thickness
     return mesh;
 }
 
+MeshData twig_line(const sim::hill::HillProfile& profile, double x, V color, float height) {
+    MeshData mesh;
+    const auto at = detail::ground(profile, x).sample(x);
+    const int count = std::max(1, static_cast<int>(std::floor(at.width / .9)));
+    const double spacing = at.width / count;
+    constexpr float half = .095f;
+    for (int i = 0; i < count; ++i) {
+        const double z = -at.width * .5 + (i + .5) * spacing;
+        const V centre = detail::pt(at, height, z);
+        detail::face(mesh, centre + V{-half, 0, 0}, centre + V{0, 0, half},
+                     centre + V{half, 0, 0}, centre + V{0, 0, -half}, color);
+    }
+    return mesh;
+}
+
 MeshData out_of_range_marker(const sim::hill::HillProfile& profile, bool after, V color) {
     const double x = after ? profile.outrun().max_x() : profile.landing().min_x();
     const auto at = detail::ground(profile, x).sample(x);
@@ -141,8 +156,10 @@ std::vector<HillLineRenderItem> HillLineRenderer::render_impl(
         }
         const auto& line = descriptors[i];
         const float height = .065f + .018f * static_cast<float>(items[i].overlap_index);
-        items[i].mesh = stripe(*profile_, *items[i].resolved_x, line.thickness,
-                               line.color, line.full_width, height);
+        items[i].mesh = line.style == HillLineStyle::FallLine
+            ? twig_line(*profile_, *items[i].resolved_x, line.color, height)
+            : stripe(*profile_, *items[i].resolved_x, line.thickness,
+                     line.color, line.full_width, height);
     }
     return items;
 }
@@ -184,12 +201,16 @@ HillLineManager::HillLineManager(const sim::hill::HillDefinition& definition,
     }
 
     HillLineDescriptor fall;
+    // Authored winter venues carry their own fixed distance paint and twigs.
+    // Keep descriptor indices stable for competition and target updates.
+    if (definition.environment && !definition.environment->winterScene.empty())
+        for (auto& line : descriptors_) line.visible = false;
     fall.owner = HillLineOwner::FallLine;
     fall.style = HillLineStyle::FallLine;
     fall.label = "Fall line";
     fall.x = 0.;
     fall.thickness = .6f;
-    fall.color = red;
+    fall.color = V{.035f, .12f, .07f};
     fall.full_width = true;
     const auto fall_x = definition.reference ? definition.reference->fallLineX
         : std::optional{std::lerp(profile.outrun().min_x(), profile.outrun().max_x(), .65)};

@@ -17,47 +17,26 @@ bool same_mesh(const ski::sim::hill::MeshData& a, const ski::sim::hill::MeshData
 
 } // namespace
 
-TEST_CASE("Zakopane gate terrace follows the sports surface and seats the athlete at the selected gate") {
+TEST_CASE("Zakopane imports the v14 venue without a duplicate procedural terrace") {
     using namespace ski::sim::hill;
     const auto hill = load_hill(SKI_ZAKOPANE_HILL);
     const HillProfile profile(hill);
     const auto scene = ski::scene::build_hill_scene(hill, profile, 2027);
     const auto& mesh = scene.terrain;
     const auto sport = tessellate(profile);
+    REQUIRE(hill.environment->winterScene.filename() == "zakopane-v14.glb");
+    REQUIRE(mesh.vertices.size() > sport.vertices.size());
     for (auto section : {Surface::Inrun, Surface::Takeoff}) {
         const auto range = sport.surfaces[static_cast<std::size_t>(section)];
         for (auto i = range.first; i < range.first + range.count; ++i) {
             const auto& v = mesh.vertices[mesh.indices[i]];
             REQUIRE(v.position == sport.vertices[sport.indices[i]].position);
             REQUIRE(v.normal == sport.vertices[sport.indices[i]].normal);
-            REQUIRE(v.packed_snow == 0.f);
+            REQUIRE(v.packed_snow == 1.f);
         }
     }
-    const auto beam = ski::scene::start_seat(profile,hill.start_gate());
-    const auto seat = beam.contact();
-    REQUIRE(std::ranges::any_of(mesh.vertices, [&](const auto& v) {
-        return std::abs(v.position.x - (seat.x + .085)) < .001 &&
-               std::abs(v.position.y - seat.y) < .001 &&
-               std::abs(v.position.z - .26) < .001;
-    }));
-    // One white rectangle per station, on the downhill vertical riser (+X).
-    std::vector<float> plates;
-    for (size_t i=0;i+3<mesh.vertices.size();++i) {
-        const auto& v=mesh.vertices[i];
-        if (v.position.x>=0 || v.position.z<0 || v.normal.x<.999f || v.color!=glm::vec3(.84f,.85f,.81f)) continue;
-        REQUIRE(v.position.z>profile.inrun().sample(std::clamp(double(v.position.x),profile.inrun().min_x(),0.)).width*.5);
-        plates.push_back(v.position.x);
-        i+=3;
-    }
-    std::sort(plates.begin(),plates.end());
-    REQUIRE(plates.size()==hill.gates.size());
-    std::vector<double> stations;
-    for(const auto& g:hill.gates) stations.push_back(profile.inrun_x_at_s(g.sInrunMeters));
-    std::sort(stations.begin(),stations.end());
-    for(size_t i=0;i<plates.size();++i) {
-        const double edge=i+1<plates.size() ? (stations[i]+stations[i+1])*.5 : stations[i]+.26;
-        REQUIRE(std::abs(plates[i]-edge-.003)<.001);
-    }
+    const auto seat = ski::scene::start_seat(profile, hill.start_gate()).contact();
+    REQUIRE(std::abs(seat.y - profile.inrun().sample(seat.x).y) < 1.);
 }
 
 TEST_CASE("Hill scenery is reproducible and its seed only moves instances", "[hill-scene]") {
@@ -72,20 +51,27 @@ TEST_CASE("Hill scenery is reproducible and its seed only moves instances", "[hi
     REQUIRE(same_mesh(scene.terrain, repeat.terrain));
     REQUIRE(same_mesh(scene.terrain, other.terrain));
     REQUIRE(scene.markings.size() == repeat.markings.size());
-    REQUIRE(scene.instance_batches.size() == 1);
-    REQUIRE(scene.instance_batches.front().instances.size() > 1);
-    REQUIRE(same_mesh(scene.instance_batches.front().mesh, repeat.instance_batches.front().mesh));
+    REQUIRE(scene.instance_batches.size() == repeat.instance_batches.size());
+    REQUIRE(scene.instance_batches.size() == other.instance_batches.size());
+    REQUIRE(scene.instance_batches.size() > 1);
+    for (std::size_t batch = 0; batch < scene.instance_batches.size(); ++batch) {
+        REQUIRE(scene.instance_batches[batch].instances.size() > 1);
+        REQUIRE(same_mesh(scene.instance_batches[batch].mesh, repeat.instance_batches[batch].mesh));
+    }
     for (std::size_t i = 0; i < scene.markings.size(); ++i) {
         REQUIRE(same_mesh(scene.markings[i], repeat.markings[i]));
         REQUIRE(same_mesh(scene.markings[i], other.markings[i]));
     }
-    for (std::size_t i = 0; i < scene.instance_batches.front().instances.size(); ++i) {
-        const auto& a = scene.instance_batches.front().instances[i];
-        const auto& b = repeat.instance_batches.front().instances[i];
-        const auto& c = other.instance_batches.front().instances[i];
-        REQUIRE(a.material == b.material);
-        REQUIRE(a.transform == b.transform);
-        REQUIRE_FALSE(a.transform == c.transform);
+    for (std::size_t batch = 0; batch < scene.instance_batches.size(); ++batch) {
+        const auto& instances = scene.instance_batches[batch].instances;
+        for (std::size_t i = 0; i < instances.size(); ++i) {
+            const auto& a = instances[i];
+            const auto& b = repeat.instance_batches[batch].instances[i];
+            const auto& c = other.instance_batches[batch].instances[i];
+            REQUIRE(a.material == b.material);
+            REQUIRE(a.transform == b.transform);
+            REQUIRE_FALSE(a.transform == c.transform);
+        }
     }
     REQUIRE(std::equal(scene.terrain.vertices.begin(),
                        scene.terrain.vertices.begin() + surface.vertices.size(),
@@ -117,13 +103,14 @@ TEST_CASE("Instance draw count depends on materials rather than instance populat
     auto scene = ski::scene::build_hill_scene(definition, profile, 2027);
     auto& instances = scene.instance_batches.front().instances;
     for (auto& instance : instances) instance.material = 0;
+    const auto initial_draws = ski::render::plan_instance_draws(scene);
     const auto one = instances.front();
     instances.assign(1, one);
     const auto one_draw = ski::render::plan_instance_draws(scene);
     const auto one_calls = ski::render::scene_draw_call_count(scene);
     instances.assign(1000, one);
     const auto thousand_draws = ski::render::plan_instance_draws(scene);
-    REQUIRE(one_draw.size() == 1);
+    REQUIRE(one_draw.size() == initial_draws.size());
     REQUIRE(thousand_draws.size() == one_draw.size());
     REQUIRE(thousand_draws.front().instance_count == 1000);
     REQUIRE(ski::render::scene_draw_call_count(scene) == one_calls);
@@ -175,8 +162,11 @@ TEST_CASE("Reference hills draw the fall line only when its position is known", 
     const auto fall_index = static_cast<std::size_t>(std::ranges::find_if(lines.descriptors(),
         [](const auto& line) { return line.owner == ski::scene::HillLineOwner::FallLine; }) -
         lines.descriptors().begin());
-    for (const auto& vertex : known.markings.at(fall_index).vertices)
-        REQUIRE(std::abs(vertex.position.x - x) <= .301);
+    REQUIRE(known.markings.at(fall_index).vertices.size() > 4);
+    for (const auto& vertex : known.markings.at(fall_index).vertices) {
+        REQUIRE(std::abs(vertex.position.x - x) <= .096);
+        REQUIRE(vertex.color == glm::vec3(.035f, .12f, .07f));
+    }
 }
 
 TEST_CASE("Hill line descriptors preserve owners labels and metric positions", "[hill-08]") {
@@ -264,6 +254,7 @@ TEST_CASE("Uncalibrated hill lines have an explicit placement", "[hill-08]") {
 
 TEST_CASE("Environment profiles change scenery without changing sport identity", "[hill-09]") {
     auto def = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    def.environment.reset();
     const ski::sim::hill::HillProfile original_profile(def);
     const auto original = ski::scene::build_hill_scene(def, original_profile, 2027);
     REQUIRE(ski::scene::hill_scene_seed(def, 2027) == 2027);
@@ -391,7 +382,8 @@ TEST_CASE("Skin follows telemark and flight pitch", "[phys-05][phys-06]") {
     REQUIRE(std::abs(front-back-.30f)<1e-5f);
     REQUIRE(std::abs((front+back)*.5f-12.f)<1e-5f);
     auto pose=[&](double pitch){
-        return pose_jumper(model,JumpSnapshot{1,0,JumpState::Flight,{},{25,0,0},pitch,0,{.extension=1}},false);
+        return pose_jumper(model,JumpSnapshot{1,0,JumpState::Flight,{},{25,0,0},pitch,0,
+            {.extension=1,.bodyLean={.angle=pitch}}},false);
     };
     const auto forward=pose(-1),upright=pose(1);
     REQUIRE(forward.bones[LSki]==upright.bones[LSki]);

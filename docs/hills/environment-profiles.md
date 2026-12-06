@@ -2,7 +2,7 @@
 
 HILL-09 separates a hill's visual scenery from its competitive definition. A hill JSON can reference an external `EnvironmentProfile` without changing the inrun, landing, outrun, gates, wind zones, distance calibration, homologation identity or record eligibility metadata.
 
-Old hill files remain valid. The fictional K60 and K30 definitions intentionally have no environment field and continue to use the built-in scenery and a default seed of 2027.
+Old hill files remain valid. The fictional K30 definition intentionally has no environment field and uses the built-in scenery. The fictional K60 references `test-winter.json`, which selects the procedural Zakopane-style terrace and stadium without importing incompatible v14 geometry.
 
 ## Hill reference
 
@@ -82,7 +82,7 @@ The HILL-09 scene test builds the same hill with seeds 2027 and 17. It requires 
 
 Catch2 tests cover:
 
-- legacy K60 and K30 files without an environment reference;
+- the legacy K30 file without an environment reference and the styled K60 profile;
 - loading Zakopane's external profile;
 - mismatched `hillId`, unsupported versions and units, blank revisions;
 - missing files and parent-directory references;

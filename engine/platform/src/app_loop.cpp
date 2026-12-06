@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <string>
 #include <chrono>
+#include <cmath>
 
 namespace ski::platform {
 
@@ -215,6 +216,10 @@ bool AppLoop::pump_events() {
 
 void AppLoop::run(AppCallbacks callbacks, TimingConfig timing) {
     if (!m_window) throw std::runtime_error("AppLoop::run: call create_window first");
+    if (!std::isfinite(timing.fixed_dt_seconds) || timing.fixed_dt_seconds <= 0 ||
+        !std::isfinite(timing.max_frame_seconds) || timing.max_frame_seconds < 0 ||
+        timing.max_substeps == 0)
+        throw std::invalid_argument("AppLoop: invalid timing configuration");
 
     m_on_event = callbacks.on_event;
     open_first_gamepad();
@@ -247,11 +252,15 @@ void AppLoop::run(AppCallbacks callbacks, TimingConfig timing) {
         if (callbacks.on_frame_input) callbacks.on_frame_input(delta, frame_time);
 
         // ---- Fixed updates ----------------------------------------------
-        while (accumulator >= timing.fixed_dt_seconds) {
+        std::uint32_t substeps = 0;
+        while (accumulator >= timing.fixed_dt_seconds && substeps < timing.max_substeps) {
             if (callbacks.on_fixed_update)
                 callbacks.on_fixed_update(delta, timing.fixed_dt_seconds);
             accumulator -= timing.fixed_dt_seconds;
+            ++substeps;
         }
+        if (substeps == timing.max_substeps && accumulator >= timing.fixed_dt_seconds)
+            accumulator = std::fmod(accumulator, timing.fixed_dt_seconds);
 
         // ---- Render (skip if minimized) ---------------------------------
         if (!m_window->is_minimized()) {

@@ -15,7 +15,7 @@ Each descriptor contains:
 - thickness, RGB colour, full-width/edge-only presentation and visibility;
 - an optional out-of-range warning marker, enabled for the dynamic target.
 
-Distance-based lines use `HillProfile::cross_section_at_distance()` from HILL-07. They therefore share the calibration used by collision scoring and preserve exact K/HS marker positions. Direct-x lines are used for measured stations and the authored fall line.
+Distance-based lines use `HillProfile::cross_section_at_distance()` from HILL-07. They therefore share the calibration used by collision scoring and preserve exact K/HS marker positions. Direct-x lines are used for measured stations and the authored fall line. The fall line is rendered as a dashed row of dark-green twigs rather than a solid red stripe.
 
 The manager exposes a stable target slot. `set_target_distance()`, `set_target_visible()` and `clear_target()` modify only that descriptor. `render_line(target_index)` resolves other descriptors only to detect overlap and generates geometry only for the requested target. `build_hill_scene()` copies the resulting meshes into the existing VK-06 marking slots, so terrain meshes and terrain upload counts are untouched.
 

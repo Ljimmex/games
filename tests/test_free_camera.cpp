@@ -15,7 +15,7 @@ TEST_CASE("Free flight has constant speed on diagonals", "[scene]") {
     const glm::vec3 origin_in_view = camera.view() * glm::vec4(0, 0, 0, 1);
     REQUIRE(origin_in_view.x < 0.f);
     REQUIRE(origin_in_view.z > -5.f);
-    REQUIRE(std::abs(glm::distance(origin_in_view, glm::vec3(0, 0, -5)) - 1.f) < 1e-5f);
+    REQUIRE(std::abs(glm::distance(origin_in_view, glm::vec3(0, 0, -5)) - 5.f) < 1e-5f);
 }
 
 TEST_CASE("Mouse look consumes displacement once and keeps the pitch finite", "[scene]") {

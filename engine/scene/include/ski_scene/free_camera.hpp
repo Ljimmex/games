@@ -26,7 +26,7 @@ public:
                           + right * float(input.key_d - input.key_a)
                           + up_ * float(input.key_space - input.key_ctrl);
         if (glm::dot(motion, motion) > 0.f)
-            position_ += glm::normalize(motion) * (4.f * dt);
+            position_ += glm::normalize(motion) * (20.f * dt);
     }
 
     [[nodiscard]] glm::mat4 view() const {

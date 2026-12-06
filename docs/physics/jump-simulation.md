@@ -17,7 +17,7 @@ const auto render_state = simulation.interpolated(
     simulation.interpolation_alpha());
 ```
 
-`fixed_dt` is exactly `1.0 / 120.0`. `advance_frame` clamps finite frame time to the inclusive range 0–0.25 seconds before adding it to the accumulator. Negative finite durations contribute no time; NaN and infinity are rejected with `std::invalid_argument`. A small floating-point allowance prevents a nominal whole tick at a frame-rate boundary from being lost.
+`fixed_dt` is exactly `1.0 / 120.0`. `advance_frame` clamps finite frame time to the inclusive range 0–0.25 seconds before adding it to the accumulator and has an explicit budget of 30 fixed substeps per call. `AppLoop::TimingConfig::max_substeps` applies the same budget to the SDL loop. Negative finite durations contribute no time; NaN and infinity are rejected with `std::invalid_argument`. A small floating-point allowance prevents a nominal whole tick at a frame-rate boundary from being lost.
 
 `advance_tick` is available for deterministic tools and tests. `Finished` and `Cancelled` do not advance the tick or append new input samples. A fall continues advancing until `fall_settled()` reports that both motion and the settling pose have stopped.
 
@@ -119,9 +119,9 @@ Press **T** or the gamepad east button shortly before touchdown. The first airbo
 
 | Touchdown | Game thresholds |
 | --- | --- |
-| Fall | Normal speed above 8 m/s, absolute pitch error above 0.70 rad, or absolute bank above 0.28 rad |
-| Telemark | Stable contact, normal speed at most 6 m/s, absolute pitch error at most 0.40 rad and a press 80–350 ms before contact (inclusive) |
-| Parallel | All other stable contacts |
+| Fall | No landing preparation, preparation below 80 ms, normal speed above 8 m/s, absolute pitch error above 0.70 rad, or absolute bank above 0.28 rad |
+| Telemark | Prepared at least 80 ms before contact, normal speed at most 6 m/s and absolute pitch error at most 0.40 rad |
+| Parallel | Prepared at least 80 ms before contact with both landing buttons |
 
 These are provisional gameplay parameters. A successful telemark staggers the boots by up to 0.30 m. Contact is evaluated at the front and rear of both skis, including pitch, V spread and foot stagger. The earliest swept tip contact determines the landing instant. `LandingResult::contactPosition` is the actual snow-contact point; `position` is the body reference used for calibrated distance. They need not coincide when one tip touches first. Normal speed and pitch error are measured from the contact normal and local slope rather than by freezing the skier at an arbitrary centre point. `landing_result()` retains the coordinates, time, style and impact measurements even after a later fall. With distance calibration it also stores raw metres and the awarded distance rounded down to the next half-metre, including exact half-metres unchanged. The optional `inMeasurementRange` flag compares the awarded distance with the published coverage when both are available. [FIS video distance measurement guidelines, §§1.2.2–1.2.3 and 1.3.1](https://assets.fis-ski.com/f/252177/753c59dd70/guidelines-vdm_eng_deu.pdf)
 
@@ -129,12 +129,12 @@ These are provisional gameplay parameters. A successful telemark staggers the bo
 
 A fall retains tangential momentum instead of setting velocity to zero. The athlete slides along the authored surface with deceleration, while `fallProgress` blends the body into a side-lying pose and `fall_settled()` reports the eventual stop. The same path handles a hard landing, excessive pitch, loss of balance and an early return to the inrun. Position is clamped to the authored domain before normals are evaluated, including extreme wind. The application advances this sequence until both slide and pose have settled, so a fall is no longer a single frozen frame. Damped animation targets are interpolated rather than switching joint transforms discontinuously. [Spring-based Animation and Quaternions](https://toqoz.fyi/springs.html)
 
-After touchdown the skier carries forward tangential speed, follows the hill surface and uses the remainder of the contact tick to glide. Braking on the outrun reduces horizontal speed to zero at the end of the course. Full lateral input (magnitude above 0.95) can cause a physical fall during the glide. For judging, combine the terminal state with `fall_line_status()`. A fall before or exactly on a verified line is in the judged section. A fall beyond it is outside. A missing line produces `Unverified`, including on the current Zakopane profile. [FIS ICR, §§417.4 and 431.2.3](https://assets.fis-ski.com/f/252177/x/c67426c343/icr-ski-jumping-2024_e_clean.pdf)
+After touchdown the skier carries forward tangential speed, follows the hill surface and uses the remainder of the contact tick to glide. Braking on the outrun reduces horizontal speed to zero at the end of the course. Full lateral input (magnitude above 0.95) can cause a physical fall during the glide. For judging, combine the terminal state with `fall_line_status()`. A fall beyond the verified line remains judged; a fall before or exactly on it is outside the judged section. A missing line produces `Unverified`. Zakopane places this red line at U, the start of the outrun. [FIS ICR, §§417.4 and 431.2.3](https://assets.fis-ski.com/f/252177/x/c67426c343/icr-ski-jumping-2024_e_clean.pdf)
 
-To reproduce a telemark on gate 14, press on tick 1058 at 120 FPS. Contact occurs at 9.001814 s with about 195 ms of lead. Raw distance is 94.509189 m and the awarded distance is 94.5 m. Omitting the last argument gives a parallel landing at the same distance.
+To reproduce a telemark on gate 14 in the v14 profile, press on tick 1019 at 120 FPS. Contact occurs at 8.688178 s with about 205 ms of lead. Raw distance is 85.134697 m and the awarded distance is 85.0 m.
 
 ```powershell
-.\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 120 18 14 ideal 0 1058
+.\build\windows-release\tools\ski_jump_cli.exe .\data\hills\zakopane.json 120 18 14 ideal 0 1019 telemark
 ```
 
 Final visual checks show a [safe landing](../graphics/landing-safe.jpg), [contact and initial absorption](../graphics/fall-contact.jpg), [the roll onto the side](../graphics/fall-roll.jpg) and the [settled fall](../graphics/fall-settled.jpg). The fall sequence was captured from the real Release application rather than assembled from physics-free poses.

@@ -12,6 +12,7 @@
     "prefabs"
   ],
   "properties": {
+    "winterScene": { "type": "string", "pattern": "^[^/\\\\]+\\.glb$" },
     "hillId": {
       "type": "string",
       "pattern": "[^ \\t\\n\\r\\f\\u000b]"

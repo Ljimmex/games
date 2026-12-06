@@ -1,9 +1,11 @@
 #include "jump_camera.hpp"
 #include "jump_controls.hpp"
+#include "gate_selection.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <optional>
+#include <stdexcept>
 
 using ski::app::JumpControls;
 using namespace ski::sim::physics;
@@ -107,6 +109,7 @@ TEST_CASE("One hundred consecutive jumps restart and reward better takeoff timin
         controls.button(true, true, 0, JumpState::OnGate);
         controls.button(true, false, 1, JumpState::OnGate);
         bool pressed = false;
+        bool landing_selected = false;
         for (int tick = 0; tick < 3000 && !terminal(jump->snapshot().state); ++tick) {
             const auto state = jump->snapshot().state;
             const auto lead = jump->estimated_time_to_lip();
@@ -116,6 +119,11 @@ TEST_CASE("One hundred consecutive jumps restart and reward better takeoff timin
                 controls.button(true, false, 2, state);
                 controls.button(false, false, 3, state);
                 pressed = true;
+            }
+            if (!landing_selected && state == JumpState::Flight) {
+                controls.button(true, true, 4, state);
+                controls.button(false, true, 5, state);
+                landing_selected = true;
             }
             jump->advance_tick(controls.consume(state, {}));
         }
@@ -133,16 +141,63 @@ TEST_CASE("A single landing button chooses the leading boot and a chord lands pa
     SECTION("left") {}
     SECTION("right") { left = false; }
     SECTION("both across adjacent ticks") { chord = true; }
+    SECTION("both starting with right") { left = false; chord = true; }
     controls.start_or_jump(JumpState::OnGate);
     for (int tick = 1; tick <= 670; ++tick) {
         const auto state = jump.snapshot().state;
         if (tick == 643) controls.button(left, true, 0, state);
         if (chord && tick == 644) controls.button(!left, true, 8'333'333, state);
         jump.advance_tick(controls.consume(state, {}));
+        if (tick == 643) {
+            REQUIRE(jump.snapshot().state == JumpState::Flight);
+            REQUIRE(jump.snapshot().pose.footStagger * (left ? 1 : -1) > 0);
+            REQUIRE(jump.snapshot().pose.extension < 1);
+        }
+        if (chord && tick == 644) {
+            REQUIRE(jump.snapshot().state == JumpState::Flight);
+            REQUIRE(jump.snapshot().pose.footStagger == 0);
+        }
     }
     REQUIRE(jump.landing_result().value().style == (chord ? LandingStyle::Parallel : LandingStyle::Telemark));
     if (chord) REQUIRE(jump.snapshot().pose.footStagger == 0);
     else REQUIRE(jump.snapshot().pose.footStagger * (left ? 1 : -1) > 0);
+}
+
+TEST_CASE("Landing clicks do not rescue a jumper with unsafe pitch or bank", "[phys-06]") {
+    const auto hill = ski::sim::hill::load_hill(SKI_TEST_HILL);
+    for (bool parallel : {false, true}) {
+        for (bool bank : {false, true}) {
+            CAPTURE(parallel, bank);
+            JumpSimulation jump(hill);
+            JumpControls controls;
+            controls.start_or_jump(JumpState::OnGate);
+            for (int tick = 0; tick < 2000 && jump.snapshot().state != JumpState::Flight; ++tick)
+                jump.advance_tick(controls.consume(jump.snapshot().state, {}));
+            REQUIRE(jump.snapshot().state == JumpState::Flight);
+            controls.button(true, true, 0, JumpState::Flight);
+            if (parallel) controls.button(false, true, 1, JumpState::Flight);
+            ski::platform::InputState keys{};
+            keys.key_d = bank;
+            if (!bank) controls.motion(125);
+            for (int tick = 0; tick < 2000 && !jump.landing_result(); ++tick)
+                jump.advance_tick(controls.consume(jump.snapshot().state, keys));
+            REQUIRE(jump.landing_result().has_value());
+            const auto& result = *jump.landing_result();
+            REQUIRE(result.normalSpeedMps < 6);
+            if (!bank) REQUIRE(std::abs(result.pitchErrorRadians) > .70);
+            REQUIRE(result.style == LandingStyle::Fall);
+            REQUIRE(jump.snapshot().state == JumpState::Fall);
+        }
+    }
+}
+
+TEST_CASE("Both landing buttons select parallel even after a long chord", "[phys-06]") {
+    JumpControls controls;
+    controls.button(true, true, 0, JumpState::Flight);
+    controls.button(false, true, 100'000'000, JumpState::Flight);
+    const auto input = controls.consume(JumpState::Flight, {});
+    REQUIRE(input.parallelLanding);
+    REQUIRE_FALSE(input.telemark);
 }
 
 TEST_CASE("Each jump camera keeps the athlete in front of it", "[phys-06]") {
@@ -160,5 +215,33 @@ TEST_CASE("Each jump camera keeps the athlete in front of it", "[phys-06]") {
             }
         }
         jump.advance_tick({.start = true});
+    }
+}
+
+TEST_CASE("Comma and period select adjacent gates within the authored range", "[phys-06]") {
+    const auto hill = ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
+    REQUIRE(ski::app::gate_at_offset(hill, 12, 1)->number == 13);
+    REQUIRE(ski::app::gate_at_offset(hill, 12, -1)->number == 11);
+    REQUIRE(ski::app::gate_at_offset(hill, 1, -1)->number == 1);
+    REQUIRE(ski::app::gate_at_offset(hill, 34, 1)->number == 34);
+    REQUIRE(ski::app::gate_at_offset(hill, 99, 1) == nullptr);
+    REQUIRE(ski::app::gate_at_offset(hill, 12, 0) == nullptr);
+}
+
+TEST_CASE("Mouse options survive input reset and relative motion has no frame-time scaling", "[phys-06]") {
+    JumpControls controls;
+    controls.set_mouse_options(.02, true);
+    controls.motion(10);
+    REQUIRE(std::abs(controls.consume(JumpState::Flight, {}).pitch + .2) < 1e-12);
+    controls.reset();
+    controls.motion(10);
+    REQUIRE(std::abs(controls.consume(JumpState::Flight, {}).pitch + .2) < 1e-12);
+    REQUIRE_THROWS_AS(controls.set_mouse_options(0), std::invalid_argument);
+
+    for (const int fps : {30, 60, 144, 240}) {
+        JumpControls accumulated;
+        for (int frame = 0; frame < fps; ++frame) accumulated.motion(100.0 / fps);
+        CAPTURE(fps);
+        REQUIRE(std::abs(accumulated.consume(JumpState::Flight, {}).pitch - .8) < 1e-12);
     }
 }

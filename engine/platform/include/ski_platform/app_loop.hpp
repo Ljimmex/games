@@ -12,6 +12,7 @@ namespace ski::platform {
 struct TimingConfig {
     double fixed_dt_seconds  = 1.0 / 120.0;  // physics tick rate (must match ski_sim)
     double max_frame_seconds = 0.25;          // clamp to avoid spiral of death
+    std::uint32_t max_substeps = 30;           // explicit per-frame update budget
 };
 
 /// Callback signatures handed to AppLoop::run().

@@ -104,15 +104,23 @@ TEST_CASE("Hill validator rejects invalid geometry and metadata", "[hill]") {
     REQUIRE_THROWS_AS(validate(hill), std::invalid_argument);
 }
 
-TEST_CASE("Legacy K60 and K30 hills need no environment field", "[hill-09]") {
-    for (const auto path : {SKI_TEST_HILL, SKI_TRAINING_HILL}) {
-        const auto hill = load_hill(path);
-        REQUIRE_FALSE(hill.environment.has_value());
-        REQUIRE(hill.start_gate().number == hill.gates.front().number);
-        REQUIRE_NOTHROW(validate(hill));
-        REQUIRE(hill.measuredMarkers.front().distanceMeters == hill.k);
-        REQUIRE(hill.measuredMarkers.back().distanceMeters == hill.hs);
-    }
+TEST_CASE("Legacy K30 hill needs no environment field", "[hill-09]") {
+    const auto hill = load_hill(SKI_TRAINING_HILL);
+    REQUIRE_FALSE(hill.environment.has_value());
+    REQUIRE(hill.start_gate().number == hill.gates.front().number);
+    REQUIRE_NOTHROW(validate(hill));
+    REQUIRE(hill.measuredMarkers.front().distanceMeters == hill.k);
+    REQUIRE(hill.measuredMarkers.back().distanceMeters == hill.hs);
+}
+
+TEST_CASE("Fictional K60 uses the Zakopane-style scenery profile", "[hill-09]") {
+    const auto hill = load_hill(SKI_TEST_HILL);
+    REQUIRE(hill.environment.has_value());
+    REQUIRE(hill.environment->hillId == hill.id);
+    REQUIRE(hill.environment->inrunPrefab == "zakopane.gate-terrace");
+    REQUIRE(hill.environment->winterScene.empty());
+    REQUIRE(hill.environment->heightmap.empty());
+    REQUIRE(hill.environment->seed == 2027);
 }
 
 TEST_CASE("Zakopane loads its external scenery profile", "[hill-09]") {
@@ -127,7 +135,7 @@ TEST_CASE("Zakopane loads its external scenery profile", "[hill-09]") {
     REQUIRE(hill.environment->towerPrefab == "tower.judge.wood.v1");
     REQUIRE(hill.environment->standPrefab == "stand.wood.six-row.v1");
     REQUIRE(hill.environment->inrunPrefab == "zakopane.gate-terrace");
-    REQUIRE(hill.start_gate().number == 13);
+    REQUIRE(hill.start_gate().number == 12);
     auto invalid = hill;
     invalid.defaultStartGate = 999;
     REQUIRE_THROWS_AS(validate(invalid), std::invalid_argument);

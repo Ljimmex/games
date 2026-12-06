@@ -6,6 +6,7 @@
 #include "sign_glyph.hpp"
 #include "ski_scene/hill_environment.hpp"
 #include "hill_props.hpp"
+#include "winter_venue.hpp"
 #include <glm/geometric.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <algorithm>
@@ -319,11 +320,12 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
     auto& mesh = scene.terrain;
     mesh = tessellate(p);
     const bool terrace = def.environment && def.environment->inrunPrefab == "zakopane.gate-terrace";
+    const bool authored = def.environment && !def.environment->winterScene.empty();
     for (auto& vertex : mesh.vertices) {
         vertex.color = vertex.position.x < 0 ? ice : snow;
         vertex.packed_snow = 1.f;
     }
-    if (terrace) {
+    if (terrace && !authored) {
         // The reference hill carries a green plastic mat over the whole
         // landing and outrun, with the snow only on the side aprons.
         for (auto surface : {Surface::Landing, Surface::Outrun}) {
@@ -335,14 +337,14 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
             }
         }
     }
-    if (terrace)
+    if (terrace && !authored)
         add_gate_terrace(mesh, p, def);
-    else
+    else if (!terrace)
         longitudinal(mesh, p.inrun(), true);
     longitudinal(mesh, p.landing(), false);
     longitudinal(mesh, p.outrun(), false);
     rounded_end(mesh, p);
-    for (const int side : {-1, 1}) {
+    if (!authored) for (const int side : {-1, 1}) {
         snow_line(mesh, p.landing(), side, .9, .12f, safety);
         snow_line(mesh, p.outrun(), side, .9, .12f, safety);
         bandy(mesh, p.landing(), side);
@@ -370,7 +372,7 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
         if (x == in.min_x())
             face(mesh, {x, y, -11}, {x, y - 4, -10}, {x, y - 4, 10}, {x, y, 11}, rock);
     }
-    for (double x = in.min_x(); x < in.max_x(); x += 5.) {
+    for (double x = in.min_x(); !authored && x < in.max_x(); x += 5.) {
         const auto at = in.sample(x);
         const double bottom = foothill(x) - (earth_backed ? .10 : 0.);
         // A level pier cap needs clearance even at its downhill edge.
@@ -381,7 +383,7 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
     }
     const auto& landing = p.landing();
     // Safety net, with upright posts and crossed strands on the far side.
-    for (double x = landing.min_x(); x < landing.max_x(); x += 3.) {
+    for (double x = landing.min_x(); !authored && x < landing.max_x(); x += 3.) {
         auto a = landing.sample(x), b = landing.sample(std::min(x + 3., landing.max_x()));
         double za = -a.width * .5 - .5, zb = -b.width * .5 - .5;
         box(mesh, pt(a, -.3, za), {.13, 1.9, .13}, steel);
@@ -419,7 +421,8 @@ render::SceneData build_hill_scene(const sim::hill::HillDefinition& def, const s
         trees.instances.push_back({transform, placement.material});
     }
     scene.instance_batches.push_back(std::move(trees));
-    if (terrace) add_stadium_props(scene, p, seed);
+    if (authored) add_winter_venue(mesh, def.environment->winterScene);
+    else if (terrace) add_stadium_props(scene, p, seed);
     if (reference) add_landscape(scene, p, def.environment->heightmap, seed, terrace);
     return scene;
 }

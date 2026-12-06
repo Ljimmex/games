@@ -93,7 +93,8 @@ TEST_CASE("Zakopane winter profile reproduces the homologation and competition a
     REQUIRE(def.homologationId == "105/POL");
     REQUIRE(def.reference.has_value());
     REQUIRE(def.reference->approximateGeometry);
-    REQUIRE_FALSE(def.reference->fallLineX.has_value());
+    REQUIRE(def.reference->fallLineX.has_value());
+    REQUIRE_THAT(*def.reference->fallLineX, WithinAbs(hill.outrun().min_x(), 1e-9));
     REQUIRE_FALSE(def.reference->measurementRangeMeters.has_value());
     REQUIRE(def.k == 125);
     REQUIRE(def.hs == 140);
@@ -107,7 +108,7 @@ TEST_CASE("Zakopane winter profile reproduces the homologation and competition a
     REQUIRE(def.gates.size() == 34);
     for (const auto& gate : def.gates) {
         const double s = gate.sInrunMeters;
-        REQUIRE_THAT(s, WithinAbs((34 - gate.number) * .54, .00001));
+        REQUIRE_THAT(s, WithinAbs((34 - gate.number) * .54 / std::cos(35 * std::numbers::pi / 180), .00001));
         REQUIRE_THAT(hill.inrun_s_at_x(hill.inrun_x_at_s(s)), WithinAbs(s, .00001));
     }
     const double degrees = 180 / std::numbers::pi;
@@ -122,7 +123,7 @@ TEST_CASE("Zakopane winter profile reproduces the homologation and competition a
     REQUIRE_THAT(hill.outrun().sample(hill.outrun().min_x()).y, WithinAbs(-89.681499, .001));
 
     struct Station { double x, distance, angle; };
-    for (const auto& station : {Station{91.101963, 105, -37.2}, Station{107.64, 125, -34.2},
+    for (const auto& station : {Station{92.025417598, 105, -37.2}, Station{107.64, 125, -34.2},
                                 Station{120.850013, 140, -32.0}}) {
         const double x = station.x, y = hill.sample_height(x);
         const auto hit = hill.sweep_contact({x, y + 1, 0}, {x, y - 1, 0});

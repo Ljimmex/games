@@ -2,6 +2,7 @@
 
 #include "ski_sim/hill/hill_profile.hpp"
 #include "ski_sim/physics/aerodynamics.hpp"
+#include "ski_sim/physics/joint_dynamics.hpp"
 
 #include <glm/vec3.hpp>
 
@@ -14,6 +15,7 @@ namespace ski::sim::physics {
 
 inline constexpr double fixed_dt = 1.0 / 120.0;
 inline constexpr double max_frame_time = 0.25;
+inline constexpr std::uint32_t max_frame_substeps = 30;
 
 enum class JumpState {
     OnGate,
@@ -68,6 +70,11 @@ struct JumperPose {
     double footStagger{}; // fore-aft distance between boots in metres
     double fallProgress{}; // 0 = just fallen, 1 = settled on the snow
     double impactCompression{}; // normalized knee/hip absorption remaining
+    JointState bodyLean{}; // normalized player-controlled lean, not a direct root rotation
+    JointState hip{}; // radians about the local lateral axis
+    JointState knee{}; // radians of flexion shared by the two existing shin chains
+    JointState neck{}; // radians of compensated head pitch
+    JointState arm{}; // radians for the existing upper-arm chains
 };
 
 enum class LandingStyle { Telemark, Parallel, Fall };
@@ -158,7 +165,7 @@ private:
     bool telemark_held_ = false;
     bool reverse_telemark_ = false;
     bool parallel_landing_ = false;
-    std::optional<double> telemark_press_time_;
+    std::optional<double> landing_press_time_;
     std::optional<LandingResult> landing_result_;
     std::optional<double> fall_line_x_;
     std::optional<hill::MeasurementRange> measurement_range_;

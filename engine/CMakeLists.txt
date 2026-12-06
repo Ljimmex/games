@@ -62,6 +62,7 @@ ski_apply_project_options(ski_render)
 add_library(ski_scene STATIC
     scene/src/hill_scene.cpp
     scene/src/hill_props.cpp
+    scene/src/winter_venue.cpp
     scene/src/gate_terrace.cpp
     scene/src/jumper.cpp
     scene/src/jumper_asset.cpp

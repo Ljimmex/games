@@ -24,7 +24,7 @@ inline glm::mat4 jump_view(JumpCamera camera, const sim::physics::JumpSnapshot& 
         const glm::vec3 side{-.6f, 2.f, 8.f};
         // Look along the numbered steps, then return smoothly to the tracking side view.
         const float departure = glm::smoothstep(0.f, 14.f, float(x) - gate.x);
-        eye = target + (gate_terrace ? glm::mix(glm::vec3(-1.85f, 1.90f, 6.40f), side, departure) : side);
+        eye = target + (gate_terrace ? glm::mix(glm::vec3(-2.50f, 3.20f, 8.50f), side, departure) : side);
         break;
     }
     case JumpCamera::Follow: {
