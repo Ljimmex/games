@@ -9,7 +9,13 @@ add_library(ski_sim STATIC
     hill/hill_contact.cpp
     hill/mesh_data.cpp
     physics/aerodynamics.cpp
+    physics/ski_rig.cpp
     physics/jump_sim.cpp
+    physics/wind.cpp
+    physics/jump_run.cpp
+    physics/replay.cpp
+    physics/physics_profile.cpp
+    physics/telemetry.cpp
 )
 
 add_library(ski::sim ALIAS ski_sim)

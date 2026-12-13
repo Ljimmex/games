@@ -1,8 +1,6 @@
 #include "jump_graphs.hpp"
 
-#include <glm/geometric.hpp>
 #include <algorithm>
-#include <numbers>
 #include <stdexcept>
 
 namespace ski::app {
@@ -33,21 +31,21 @@ JumpGraphs::~JumpGraphs() {
     ImGui::DestroyContext();
 }
 
+void JumpGraphs::reset(const sim::physics::JumpRun& run, bool replay) {
+    count_ = next_ = 0;
+    replay_ = replay;
+    profileError_ = false;
+    const auto& c = run.settings().config;
+    profile_ = c.profileId + "  r" + std::to_string(c.profileRevision);
+    sample(run.simulation());
+}
+
 void JumpGraphs::sample(const sim::physics::JumpSimulation& jump) {
-    const auto& s = jump.snapshot();
-    if (s.tick % 4 != 0) return;
-    const auto& hill = jump.profile();
-    const double x = s.position.x;
-    const double surface = x < hill.inrun().max_x() ?
-        hill.inrun().sample(std::clamp(x, hill.inrun().min_x(), hill.inrun().max_x())).y :
-        hill.sample_height(std::clamp(x, hill.landing().min_x(), hill.outrun().max_x()));
-    const bool flying = s.state == sim::physics::JumpState::Takeoff || s.state == sim::physics::JumpState::Flight;
-    const auto& loads = jump.last_flight_loads();
-    values_[0][next_] = static_cast<float>(glm::length(s.velocity) * 3.6);
-    values_[1][next_] = static_cast<float>(std::max(0., s.position.y - surface));
-    values_[2][next_] = flying ? static_cast<float>(loads.angleOfAttack * 180. / std::numbers::pi) : 0.f;
-    values_[3][next_] = flying ? static_cast<float>(glm::length(loads.lift)) : 0.f;
-    values_[4][next_] = flying ? static_cast<float>(glm::length(loads.drag)) : 0.f;
+    data_ = sim::physics::telemetry(jump);
+    const auto& d = data_;
+    if (d.tick % 4 != 0) return;
+    const std::array channels{d.speedKmh,d.heightMeters,d.incidenceDeg[0],d.incidenceDeg[1],d.liftN,d.dragN};
+    for (size_t i=0; i<channels.size(); ++i) values_[i][next_] = static_cast<float>(channels[i]);
     next_ = (next_ + 1) % capacity;
     count_ = std::min(count_ + 1, capacity);
 }
@@ -69,19 +67,81 @@ void JumpGraphs::draw(VkCommandBuffer cmd, VkExtent2D extent, VkFormat color, Vk
     ImGui_ImplVulkan_NewFrame();
     ImGui::GetIO().DisplaySize = {static_cast<float>(extent.width), static_cast<float>(extent.height)};
     ImGui::NewFrame();
-    ImGui::SetNextWindowPos({12, 12});
-    ImGui::SetNextWindowBgAlpha(.86f);
-    ImGui::Begin("Jump telemetry  [F3]", nullptr, ImGuiWindowFlags_AlwaysAutoResize |
-                 ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoCollapse);
-    constexpr std::array labels{"Speed (km/h)", "Height above hill (m)", "Angle of attack (deg)", "Lift (N)", "Drag (N)"};
-    for (size_t i = 0; i < labels.size(); ++i) {
-        ImGui::Text("%s   %.1f", labels[i], count_ ? values_[i][(next_ + capacity - 1) % capacity] : 0.f);
+    const auto& d = data_;
+    const ImVec4 mint{.32f,.92f,.77f,1}, sky{.51f,.78f,1,1}, amber{1,.76f,.40f,1};
+    const ImVec4 muted{.64f,.73f,.81f,1};
+    auto& style = ImGui::GetStyle();
+    style.WindowRounding = 8;
+    style.WindowPadding = {14,12};
+    style.ItemSpacing = {6,4};
+    style.Colors[ImGuiCol_WindowBg] = {.035f,.072f,.12f,.94f};
+    style.Colors[ImGuiCol_FrameBg] = {.09f,.15f,.21f,1};
+    style.Colors[ImGuiCol_Border] = {.28f,.42f,.52f,.65f};
+    ImGui::SetNextWindowPos({12,12});
+    ImGui::Begin("Telemetry", nullptr, ImGuiWindowFlags_AlwaysAutoResize |
+                 ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings);
+    ImGui::TextColored(mint,"NORDLEAP   /   TELEMETRY");
+    ImGui::SameLine(264);
+    ImGui::TextColored(muted,"[F3]");
+    ImGui::Text("%-11s   %6.2f s     #%llu",sim::physics::state_name(d.state).data(),d.seconds,
+                static_cast<unsigned long long>(d.tick));
+    ImGui::TextColored(muted,"Physics   %s",profile_.c_str());
+    if (profileError_) ImGui::TextColored(amber,"Invalid profile - settings unchanged");
+    else if (replay_) ImGui::TextColored(amber,"Replay  /  recorded profile");
+    else ImGui::TextColored(muted,"F5  Reload file    F6  Reset physics");
+    ImGui::Separator();
+    constexpr std::array labels{"Speed km/h","Height m","AoA L deg","AoA R deg","Lift N","Drag N"};
+    for (size_t i=0; i<labels.size(); ++i) {
+        if (i%2) ImGui::SameLine(164);
+        ImGui::BeginGroup();
+        ImGui::Text("%-10s %6.1f",labels[i],count_ ? values_[i][(next_+capacity-1)%capacity] : 0.f);
         ImGui::PushID(static_cast<int>(i));
-        ImGui::PlotLines("##history", values_[i].data(), count_, count_ == capacity ? next_ : 0,
-                         nullptr, FLT_MAX, FLT_MAX, {230, 32});
+        ImGui::PushStyleColor(ImGuiCol_PlotLines,i%2 ? sky : mint);
+        ImGui::PlotLines("##history",values_[i].data(),count_,count_==capacity ? next_ : 0,
+                         nullptr,FLT_MAX,FLT_MAX,{140,24});
+        ImGui::PopStyleColor();
         ImGui::PopID();
+        ImGui::EndGroup();
     }
-    ImGui::Text("History %.1f s", count_ / 30.f);
+    const auto row = [](const char* label,glm::dvec3 v) {
+        ImGui::Text("%-9s %7.2f %7.2f %7.2f",label,v.x,v.y,v.z);
+    };
+    ImGui::Separator();
+    ImGui::TextColored(sky,"POSE  /  degrees");
+    ImGui::Text("Torso %5.1f   Hip %5.1f   Lean %+.2f",d.torsoDeg,d.hipDeg,d.lean);
+    ImGui::Text("Knee  L %5.1f   R %5.1f   Fly %3.0f%%",d.kneesDeg[0],d.kneesDeg[1],100*d.flightBlend);
+    ImGui::TextColored(muted,"             Pitch     Yaw    Roll");
+    row("Ski L",d.skiAnglesDeg[0]);
+    row("Ski R",d.skiAnglesDeg[1]);
+    ImGui::Separator();
+    ImGui::TextColored(sky,"FLOW m/s  +  MOMENT Nm   /   X Y Z");
+    row("Body",d.bodyFlow);
+    row("Flow L",d.skiFlow[0]);
+    row("Flow R",d.skiFlow[1]);
+    row("Moment L",d.ankleMoment[0]);
+    row("Moment R",d.ankleMoment[1]);
+    ImGui::TextColored(muted,"Headwind %+.2f    Sensors %+.2f m/s",d.headwind,d.sensorMean);
+    ImGui::TextColored(muted,"Wind estimate %+.1f pts",d.windPoints);
+    ImGui::Separator();
+    ImGui::TextColored(amber,"CONTACT  /  %s",d.contact ? sim::physics::landing_name(d.contact->style).data() :
+                       d.prediction ? "Approach" : "No hit");
+    ImGui::Text("Brace %3.0f%%    Compression %3.0f%%",100*d.brace,100*d.compression);
+    if (d.contact) {
+        const auto& hit = *d.contact;
+        ImGui::Text("%c  Station %+.3f m   Edge %+.0f mm",hit.contactSki?'R':'L',
+                    hit.stationMeters,1000*hit.edgeMeters);
+        ImGui::Text("Normal %.2f m/s   Step %+.0f mm",hit.normalSpeedMps,1000*hit.ankleLeadMeters);
+        ImGui::Text("Travel %.0f / %.0f mm    Line %s",1000*hit.requiredTravelMeters,1000*hit.availableTravelMeters,
+                    d.line == sim::physics::FallLineStatus::Passed ? "passed" :
+                    d.line == sim::physics::FallLineStatus::BeforeOrOn ? "before" : "n/a");
+    } else if (d.prediction) {
+        ImGui::Text("%c  ETA %.0f ms    Normal %.2f m/s",d.prediction->ski?'R':'L',
+                    1000*d.prediction->seconds,d.prediction->normalSpeedMps);
+        row("Hit m",d.prediction->contactPosition);
+    } else {
+        ImGui::TextColored(muted,"No contact within 600 ms");
+    }
+    ImGui::TextColored(muted,"Snow clearance lift  %.1f mm",d.supportMm);
     ImGui::End();
     ImGui::Render();
     ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmd);

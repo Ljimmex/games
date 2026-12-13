@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "thin-air",
+  "revision": 1,
+  "massKg": 75,
+  "skiFriction": 0.03,
+  "dragAreaM2": 0.2,
+  "takeoffSkill": 70,
+  "landingTicks": 24,
+  "outrunTicks": 240,
+  "densityKgM3": 1.05,
+  "flightAreaM2": 0.65,
+  "pressureArmM": 0.055
+}

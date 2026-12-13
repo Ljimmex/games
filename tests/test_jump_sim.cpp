@@ -1,4 +1,5 @@
 #include "ski_sim/physics/jump_sim.hpp"
+#include "ski_sim/physics/ski_rig.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -50,6 +51,104 @@ TEST_CASE("One-ski takeoffs lose impulse and turn towards the pushing ski", "[ph
     REQUIRE(left.distance < both.distance);
 }
 
+TEST_CASE("Prediction guides a progressive brace and an IK-limited recovery", "[anim-06]") {
+    const auto hill = ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
+    for (bool reverse : {false, true}) {
+        JumpSimulation sim(hill, {.gateNumber = 14});
+        REQUIRE_FALSE(sim.predicted_landing());
+        bool pressed = false;
+        double forecast = 0.;
+        for (int i = 0; i < 1500 && !sim.landing_result(); ++i) {
+            const auto lead = sim.estimated_time_to_lip();
+            const auto prediction = sim.predicted_landing();
+            const bool press = !pressed && prediction && prediction->seconds <= .32;
+            const auto before = sim.snapshot().pose;
+            if (prediction) {
+                REQUIRE(prediction->seconds >= 0.);
+                REQUIRE(prediction->seconds <= prediction_horizon);
+                forecast = sim.snapshot().time + prediction->seconds;
+            }
+            sim.advance_tick({.start=true, .telemark=press, .takeoff=lead && *lead<=ideal_lead_seconds,
+                              .reverseTelemark=reverse});
+            const auto& pose = sim.snapshot().pose;
+            REQUIRE(std::abs(pose.landingBlend - before.landingBlend) <= 5. * fixed_dt + 1e-10);
+            if (press) {
+                pressed = true;
+                REQUIRE(before.landingBlend == 0.);
+                REQUIRE(pose.landingBlend > 0.);
+                REQUIRE(sim.interpolated(.5).pose.landingBlend == .5 * pose.landingBlend);
+            }
+        }
+        REQUIRE(pressed);
+        REQUIRE_FALSE(sim.predicted_landing());
+        REQUIRE(sim.landing_result());
+        const auto hit = *sim.landing_result();
+        REQUIRE_THAT(forecast, WithinAbs(hit.timeSeconds, fixed_dt));
+        REQUIRE(hit.style == LandingStyle::Telemark);
+        REQUIRE_THAT(hit.ankleLeadMeters, WithinAbs(reverse ? -.30 : .30, .002));
+        REQUIRE(hit.requiredTravelMeters < hit.availableTravelMeters);
+        const auto pose = sim.snapshot().pose;
+        REQUIRE(pose.landingBlend == 1.);
+        REQUIRE(pose.legReserve > 0.);
+        const LegRig contact(pose, SkiRig(pose));
+        const auto& front = contact.legs[reverse ? 0 : 1];
+        const auto& back = contact.legs[reverse ? 1 : 0];
+        REQUIRE(glm::length(front.socket-front.ankle) < glm::length(back.socket-back.ankle));
+        for (int i = 0; i < 11; ++i) sim.advance_tick({});
+        const auto loaded = sim.snapshot().pose;
+        REQUIRE_THAT(loaded.impactCompression * max_compression, WithinAbs(hit.requiredTravelMeters, .001));
+        REQUIRE(LegRig(loaded, SkiRig(loaded)).pelvis.y < contact.pelvis.y - .06);
+        for (int i = 0; i < 150; ++i) sim.advance_tick({});
+        REQUIRE(sim.snapshot().pose.impactCompression == 0.);
+        REQUIRE(sim.snapshot().pose.footStagger == 0.);
+        REQUIRE(sim.landing_result()->style == LandingStyle::Telemark);
+    }
+}
+
+TEST_CASE("Early braking costs distance and late closure can leave skis too wide", "[anim-06]") {
+    const auto hill = ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
+    struct Trial { LandingResult hit; double drag; };
+    auto jump = [&](int press, double spread) {
+        JumpSimulation sim(hill, {.gateNumber=14});
+        double drag = 0.;
+        for (int tick=1; tick<=1500 && !sim.landing_result(); ++tick) {
+            const auto lead = sim.estimated_time_to_lip();
+            sim.advance_tick({.start=true, .telemark=tick==press,
+                              .takeoff=lead && *lead<=ideal_lead_seconds, .skiSpread=spread});
+            if (tick == 1000) drag = glm::length(sim.last_flight_loads().body.drag);
+        }
+        return Trial{sim.landing_result().value(), drag};
+    };
+    const auto early = jump(959, 0.), timed = jump(1019, 0.);
+    REQUIRE(early.hit.style == LandingStyle::Telemark);
+    REQUIRE(timed.hit.style == LandingStyle::Telemark);
+    REQUIRE(early.drag > timed.drag);
+    REQUIRE(early.hit.rawDistanceMeters.value() < timed.hit.rawDistanceMeters.value());
+    REQUIRE(early.hit.requiredTravelMeters > timed.hit.requiredTravelMeters);
+    const auto narrow = jump(1038, -1.).hit, wide = jump(1038, 1.).hit;
+    REQUIRE(narrow.style == LandingStyle::Telemark);
+    REQUIRE(wide.telemarkLeadSeconds.value() > .08);
+    REQUIRE(wide.ankleLeadMeters > .20);
+    REQUIRE(wide.normalSpeedMps < 6.);
+    REQUIRE(wide.maxOpeningRadians > .18);
+    REQUIRE(wide.style == LandingStyle::Fall);
+}
+
+TEST_CASE("Changing to parallel still requires both ankles to line up", "[anim-06]") {
+    for (int chord : {1040, 1054}) {
+        JumpSimulation sim(ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL), {.gateNumber=14});
+        for (int tick=1; tick<=1500 && !sim.landing_result(); ++tick) {
+            const auto lead = sim.estimated_time_to_lip();
+            sim.advance_tick({.start=true, .telemark=tick==1019, .takeoff=lead && *lead<=ideal_lead_seconds,
+                              .parallelLanding=tick==chord});
+        }
+        const auto hit = sim.landing_result().value();
+        REQUIRE(hit.timeSeconds - (chord - 1) * fixed_dt >= .08);
+        REQUIRE((std::abs(hit.ankleLeadMeters) <= .05) == (chord == 1040));
+        REQUIRE(hit.style == (chord == 1040 ? LandingStyle::Parallel : LandingStyle::Fall));
+    }
+}
+
 TEST_CASE("Telemark uses the airborne press edge and fractional touchdown time", "[phys-05]") {
     const auto hill = ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
     JumpSimulation sim(hill, {.gateNumber = 14});
@@ -57,9 +156,9 @@ TEST_CASE("Telemark uses the airborne press edge and fractional touchdown time",
     LandingStyle expected = LandingStyle::Telemark;
     SECTION("timed press") { expected = LandingStyle::Telemark; }
     SECTION("early and held") { press_tick = 959; }
-    SECTION("last safe tick") { press_tick = 1033; }
-    SECTION("one tick later") { press_tick = 1034; expected = LandingStyle::Fall; }
-    SECTION("after landing") { press_tick = 1046; expected = LandingStyle::Fall; }
+    SECTION("last safe tick") { press_tick = 1059; }
+    SECTION("one tick later") { press_tick = 1060; expected = LandingStyle::Fall; }
+    SECTION("after landing") { press_tick = 1064; expected = LandingStyle::Fall; }
     SECTION("held from gate") { press_tick = 1; expected = LandingStyle::Fall; }
     for (std::uint64_t tick = 1; tick <= 2000 && !sim.landing_result(); ++tick) {
         const auto lead = sim.estimated_time_to_lip();
@@ -75,8 +174,9 @@ TEST_CASE("Telemark uses the airborne press edge and fractional touchdown time",
     REQUIRE(result.timeSeconds < sim.snapshot().time);
     REQUIRE(result.contactPosition.y == sim.profile().sample_height(result.contactPosition.x));
     if (press_tick == 1019) {
-        REQUIRE_THAT(*result.rawDistanceMeters, WithinAbs(85.134697, 1e-6));
-        REQUIRE(result.distanceMeters == 85.0);
+        REQUIRE_THAT(*result.rawDistanceMeters, WithinAbs(89.222582, 1e-6));
+        REQUIRE(result.distanceMeters == 89.);
+        REQUIRE(*result.rawDistanceMeters == sim.profile().distance_at_contact(result.position.x));
     }
     REQUIRE_FALSE(result.inMeasurementRange.has_value());
     REQUIRE(sim.fall_line_status() == FallLineStatus::BeforeOrOn);
@@ -115,7 +215,8 @@ TEST_CASE("Parallel landing needs time to prepare before ski contact", "[phys-05
     int press_tick = 1019;
     LandingStyle expected = LandingStyle::Parallel;
     SECTION("on time") {}
-    SECTION("too late in flight") { press_tick = 1036; expected = LandingStyle::Fall; }
+    SECTION("last safe tick") { press_tick = 1060; }
+    SECTION("too late in flight") { press_tick = 1061; expected = LandingStyle::Fall; }
     for (int tick = 1; tick <= 2000 && !sim.landing_result(); ++tick) {
         const auto lead = sim.estimated_time_to_lip();
         sim.advance_tick({.start = true, .takeoff = lead && *lead <= ideal_lead_seconds,
@@ -166,6 +267,7 @@ TEST_CASE("A fast impact is caught inside the tick even without distance markers
     const auto hit = sim.landing_result().value();
     REQUIRE(hit.style == LandingStyle::Fall);
     REQUIRE(hit.normalSpeedMps > 8);
+    REQUIRE(hit.requiredTravelMeters > hit.availableTravelMeters);
     REQUIRE(hit.timeSeconds > sim.snapshot().time - fixed_dt);
     REQUIRE(hit.timeSeconds < sim.snapshot().time);
     REQUIRE(sim.snapshot().position == hit.position);

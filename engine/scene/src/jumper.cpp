@@ -1,4 +1,5 @@
 #include "ski_scene/jumper.hpp"
+#include "ski_sim/physics/ski_rig.hpp"
 #include <glm/ext/matrix_transform.hpp>
 #include <algorithm>
 #include <cmath>
@@ -11,67 +12,61 @@ using namespace sim::physics;
 render::AthletePose pose_jumper(const JumperModel& rig,const JumpSnapshot& s,bool cue) {
     constexpr float half_pi=std::numbers::pi_v<float>*.5f;
     const V roll_axis{1,0,0}, pitch_axis{0,0,1};
-    const bool flying=s.state==JumpState::Takeoff || s.state==JumpState::Flight;
-    const float extension=s.state==JumpState::Fall ?
-        std::lerp(float(s.pose.extension),.12f,float(s.pose.fallProgress)) : float(s.pose.extension);
-    auto root=glm::translate(glm::mat4(1),V(s.position));
-    if(flying) root=glm::rotate(root,float(std::atan2(-s.velocity.z,std::max(1.,s.velocity.x))),V(0,1,0));
-    root=glm::rotate(root,float(s.pose.skiPitch),pitch_axis);
-    root=glm::rotate(root,float(s.pose.bank),roll_axis);
+    const SkiRig skis(s.pose);
+    const float extension=float(s.pose.extension);
+    const float flight=float(s.pose.flightBlend.angle);
+    const auto root=glm::translate(glm::mat4(1),V(s.position)+V(0,float(s.pose.supportLift),0))
+                  * glm::mat4(skis.axes);
     const float seated=s.state==JumpState::OnGate ? 1.f : s.state==JumpState::Inrun ?
         1.f-glm::smoothstep(0.f,.85f,float(s.position.x)-rig.gate_x) : 0.f;
-    float upright=.5f*(1.f+float(s.pose.bodyLean.angle));
-    float shin=std::lerp(.72f,flying?std::lerp(.40f,1.40f,upright):1.40f,extension)+.22f*float(s.pose.knee.angle);
-    float thigh=std::lerp(2.92f,flying?std::lerp(.35f,1.89f,upright):1.89f,extension)-.30f*float(s.pose.knee.angle);
+    const float brace=float(s.pose.landingBlend);
     auto axis=[](float angle){return V(std::cos(angle),std::sin(angle),0);};
-    V hip=V(0,.13f,0)+.43f*axis(shin)+.45f*axis(thigh);
+    const V ankle_center{0,float(ankle_height),0};
+    V seat{};
     if(seated>0) {
-        V supported=rig.seat_top+V(0,rig.seated_hip_height,0);
-        hip=glm::mix(hip,V(glm::inverse(root)*glm::vec4(supported,1)),seated);
+        const V supported=rig.seat_top+V(0,rig.seated_hip_height,0);
+        seat=V(glm::inverse(root)*glm::vec4(supported,1));
     }
-    float torso=s.state==JumpState::Fall ? std::lerp(.35f,-.85f,float(s.pose.fallProgress)) :
-        std::lerp(.40f,flying?std::lerp(.08f,1.20f,upright):.94f,extension);
-    torso+=.12f*float(s.pose.hip.angle);
-    torso=std::lerp(torso,1.31f-float(s.pose.skiPitch),seated);
+    const LegRig legs(s.pose,skis,seat,seated);
+    const V hip(legs.pelvis);
+    const float torso=std::lerp(float(torso_angle(s.pose)),1.31f-float(s.pose.skiPitch),seated);
     render::AthletePose pose{};
     pose.takeoff_cue=cue;
     auto frame=[&](V origin,float angle){return glm::rotate(glm::translate(root,origin),angle,pitch_axis);};
     auto bind=[&](unsigned bone,const glm::mat4& m){pose.bones[bone]=m*rig.inverse_bind[bone];};
     bind(Pelvis,frame(hip,torso-half_pi));
     const auto neck=hip+.54f*axis(torso);
-    const float head_pitch=std::lerp(flying?torso*.40f-.28f:.16f,-float(s.pose.skiPitch)-.05f,seated)
-                          +.5f*float(s.pose.neck.angle);
+    const float gaze=std::lerp(.16f,torso*.40f-.28f,flight)+.5f*float(s.pose.neck.angle);
+    const float head_pitch=std::lerp(std::clamp(gaze,-.42f,.35f),-float(s.pose.skiPitch)-.05f,seated);
     bind(Head,frame(neck,head_pitch));
     for(unsigned first : {LThigh,RThigh}) {
         const float side=first==LThigh?-1.f:1.f;
-        const V ankle{side*.5f*float(s.pose.footStagger),.13f,side*.14f};
-        const V thigh_joint=hip+V(0,0,ankle.z);
-        const auto delta=thigh_joint-ankle;
-        float shin_angle=shin, thigh_angle=thigh;
-        if(seated>0 || s.pose.footStagger!=0) {
-            // Two-link IK, positive forward knee. Feet remain in the tracks as the pelvis leaves the seat.
-            const float length=std::clamp(std::hypot(delta.x,delta.y),.021f,.87999f);
-            float cosine=(length*length+.43f*.43f-.45f*.45f)/(.86f*length);
-            shin_angle=std::atan2(delta.y,delta.x)-std::acos(std::clamp(cosine,-1.f,1.f));
-            const V upper=delta-.43f*axis(shin_angle);
-            thigh_angle=std::atan2(upper.y,upper.x);
-        }
-        V knee=ankle+.43f*axis(shin_angle);
-        bind(first,frame(thigh_joint,thigh_angle-half_pi));
-        bind(first+1,frame(knee,shin_angle-half_pi));
-        bind(first+2,glm::translate(root,ankle));
-        auto ski=glm::translate(root,V(ankle.x,.036f,ankle.z));
-        bind(first+3,glm::rotate(ski,-side*float(s.pose.skiSpread),V(0,1,0)));
-        V shoulder=hip+.49f*axis(torso)+V(0,0,side*.195f);
-        float upper=std::lerp(-2.80f+extension*.28f,-1.34f-float(s.pose.skiPitch),seated)
-                   +.4f*float(s.pose.arm.angle);
-        float lower=std::lerp(-2.10f-extension*.55f,-.91f-float(s.pose.skiPitch),seated);
-        // Undo the exported A-pose abduction before orienting the arm in the ski frame.
-        auto arm=[&](V joint,float angle) {
-            return glm::rotate(frame(joint,angle+half_pi),side*std::atan2(.6f,.8f),roll_axis);
+        const V binding(skis.binding(side));
+        const auto& leg=legs.legs[ski_index(side)];
+        const auto plane=glm::rotate(glm::mat4(1),float(leg.roll),roll_axis);
+        const auto leg_frame=[&](V joint,float angle) {
+            return glm::rotate(glm::translate(root,joint)*plane,angle-half_pi,pitch_axis);
         };
+        bind(first,leg_frame(V(leg.socket),float(leg.thigh)));
+        bind(first+1,leg_frame(V(leg.knee),float(leg.shin)));
+        const auto foot=glm::translate(root,binding)*glm::mat4(skis.foot_axes(side));
+        bind(first+2,glm::translate(foot,ankle_center));
+        bind(first+3,glm::translate(foot,V(0,float(ski_pivot_height),0)));
+        V shoulder=hip+.49f*axis(torso)+V(0,0,side*.195f);
+        const float swing=std::lerp(-2.80f+extension*.28f,torso-3.14f,flight)+.4f*float(s.pose.arm.angle);
+        const float tucked=std::lerp(std::clamp(swing,-3.18f,-2.20f),-1.34f-float(s.pose.skiPitch),seated);
+        const float upper=std::lerp(tucked,-1.62f+.35f*float(s.pose.arm.angle),brace);
+        const float bend=std::lerp(.70f-.60f*extension,.08f,flight);
+        const float lower=upper+std::lerp(std::clamp(bend,.04f,.70f),.43f,seated);
+        // Abduct both arms for balance. Use the same rotated upper arm to
+        // place the elbow before undoing the exported A-pose rotation.
+        const auto spread=glm::rotate(glm::mat4(1),-side*1.30f*brace,roll_axis);
+        auto arm=[&](V joint,float angle) {
+            return glm::rotate(frame(joint,angle+half_pi)*spread,side*std::atan2(.6f,.8f),roll_axis);
+        };
+        const V elbow=shoulder+glm::mat3(glm::rotate(glm::mat4(1),upper+half_pi,pitch_axis)*spread)*V(0,-.29f,0);
         bind(first+4,arm(shoulder,upper));
-        bind(first+5,arm(shoulder+.29f*axis(upper),lower));
+        bind(first+5,arm(elbow,lower));
     }
     return pose;
 }

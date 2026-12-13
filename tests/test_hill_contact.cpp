@@ -1,4 +1,5 @@
 #include "ski_sim/hill/hill_profile.hpp"
+#include "ski_sim/physics/ski_rig.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -9,6 +10,104 @@
 
 using namespace ski::sim::hill;
 using Catch::Matchers::WithinAbs;
+
+TEST_CASE("Landing forecast sweeps both tilted skis and respects the hill limits", "[anim-06]") {
+    using namespace ski::sim::physics;
+    auto def = load_hill(SKI_TEST_HILL);
+    def.landing = {{0,-2,8,0}, {68,-2,8,0}};
+    def.outrun = {{68,-2,8,0}, {95,-2,8,0}};
+    const HillProfile hill(def);
+    const glm::dvec3 from{45,-1,0}, velocity{70,-2,0}, zero{0};
+    const auto flat = predict_landing(hill, from, velocity, zero, {});
+    REQUIRE(flat);
+    REQUIRE_THAT(flat->seconds, WithinAbs(.5, 1e-10));
+    REQUIRE(flat->normal == glm::dvec3(0,1,0));
+    for (double side : ski_sides) {
+        JumperPose pose;
+        pose.skis[ski_index(side)].pitch.angle = -.15;
+        const auto tip = predict_landing(hill, from, velocity, zero, pose);
+        REQUIRE(tip);
+        REQUIRE(tip->ski == ski_index(side));
+        REQUIRE(tip->contactPosition.x > hill.outrun().min_x());
+        REQUIRE_THAT(tip->seconds, WithinAbs((1. - 1.425 * std::sin(.15)) / 2., 1e-9));
+        REQUIRE_THAT(tip->normalSpeedMps, WithinAbs(2., 1e-10));
+        const auto falling = predict_landing(hill, from, velocity, {0,-9.81,0}, pose);
+        REQUIRE(falling);
+        REQUIRE(falling->seconds < tip->seconds);
+        REQUIRE(falling->normalSpeedMps > tip->normalSpeedMps);
+    }
+    REQUIRE_FALSE(predict_landing(hill, {45,-1,6}, velocity, zero, {}));
+    REQUIRE_FALSE(predict_landing(hill, {45,2,0}, velocity, zero, {}));
+}
+
+TEST_CASE("The individually pitched ski makes first contact", "[anim-05]") {
+    using namespace ski::sim::physics;
+    auto def=load_hill(SKI_TEST_HILL);
+    def.landing={{0,-2,8,0}, {68,-2,8,0}};
+    def.outrun={{68,-2,8,0}, {95,-2,8,0}};
+    const HillProfile hill(def);
+    for (double side : ski_sides) {
+        JumperPose pose;
+        pose.skis[ski_index(side)].pitch.angle=-.15;
+        const auto hit=sweep_skis(hill,{25,-1.7,0},{25,-2.1,0},pose,pose);
+        REQUIRE(hit);
+        REQUIRE(hit->ski==ski_index(side));
+        REQUIRE(hit->hit.position.z*side>0.);
+        REQUIRE_THAT(hit->hit.position.x, WithinAbs(25.+1.425*std::cos(.15),1e-10));
+        REQUIRE_THAT(ski_support(hill,{25,-2,0},pose), WithinAbs(1.425*std::sin(.15),1e-10));
+    }
+}
+
+TEST_CASE("Either ski midpoint detects a convex crest missed by both ends", "[anim-03]") {
+    using namespace ski::sim::physics;
+    auto def = load_hill(SKI_TEST_HILL);
+    def.landing = {{0,-2,8,4}, {4,-2,8,-4}}; // y = 2 - (x - 2)^2
+    def.outrun = {{4,-2,8,-4}, {8,-10,8,0}};
+    def.measuredMarkers.clear();
+    const HillProfile hill(def);
+    // The maximum lies strictly between stations, even for an oblique segment.
+    REQUIRE_THAT(hill.landing().support_lift({.5, 1., 0}, {3., 1., .2}), WithinAbs(1., 1e-10));
+    for (double side : {-1., 1.}) {
+        const JumperPose pose{.bank = side * .2};
+        const glm::dvec3 from{1.8, 2.3, 0}, to{1.8, 1.7, 0};
+        const auto contact = sweep_skis(hill, from, to, pose, pose);
+        REQUIRE(contact);
+        REQUIRE_THAT(contact->hit.position.x, WithinAbs(2., 1e-10));
+        REQUIRE(contact->hit.position.z * side > 0);
+        REQUIRE(contact->hit.fraction > 0.);
+        REQUIRE(contact->hit.fraction < .5);
+        for (double station : {ski_stations.front(), ski_stations.back()}) {
+            const auto offset = SkiRig(pose).offset(side, station);
+            REQUIRE_FALSE(hill.sweep_contact(from + offset, to + offset));
+        }
+    }
+}
+
+TEST_CASE("Fast rotating skis keep the swept binding reference for distance", "[anim-03]") {
+    using namespace ski::sim::physics;
+    auto def = load_hill(SKI_TEST_HILL);
+    def.landing = {{0,-2,8,0}, {68,-2,8,0}};
+    def.outrun = {{68,-2,8,0}, {95,-2,8,0}};
+    const HillProfile hill(def);
+    const glm::dvec3 from{54.8,-1.7,0}, to = from + fixed_dt * glm::dvec3(48,-64,0);
+    for (double sign : {-1., 1.}) {
+        JumperPose a{.skiPitch = sign * .12, .bank = .1, .footStagger = .17};
+        JumperPose b{.skiPitch = sign * .13, .bank = .11, .footStagger = .18};
+        for (double side : ski_sides) {
+            a.skis[ski_index(side)].yaw.angle = -side * .15;
+            b.skis[ski_index(side)].yaw.angle = -side * .14;
+        }
+        const auto contact = sweep_skis(hill, from, to, a, b);
+        REQUIRE(contact);
+        REQUIRE(contact->offset.x * sign < -.8);
+        const double t = contact->hit.fraction;
+        REQUIRE(t > 0);
+        REQUIRE(t < 1);
+        const auto center = contact->hit.position - contact->offset;
+        REQUIRE_THAT(glm::length(center - (from + t * (to - from))), WithinAbs(0., 1e-10));
+        REQUIRE(hill.distance_at_contact(center.x) != hill.distance_at_contact(contact->hit.position.x));
+    }
+}
 
 TEST_CASE("Contacts report authored K and HS distances", "[hill-contact]") {
     for (const auto path : {SKI_TEST_HILL, SKI_TRAINING_HILL}) {

@@ -27,13 +27,20 @@ glm::dvec3 normal_from_slope(double slope) {
 
 // On a single Hermite span the vertical gap is a cubic. Its derivative
 // partitions it into monotone intervals, including touches without a sign change.
-std::optional<double> first_contact(double g0, double g1, double d0, double d1) {
-    constexpr double tolerance = 1e-9; // vertical metres
-    if (g0 <= tolerance)
-        return 0.;
-    const double delta = g1 - g0;
-    const double a = d0 + d1 - 2 * delta;
-    const double b = 3 * delta - 2 * d0 - d1;
+struct SpanGap {
+    double t0, t1;
+    double g0, g1, d0, d1;
+
+    double cubic() const { return d0 + d1 - 2 * (g1 - g0); }
+    double quadratic() const { return 3 * (g1 - g0) - 2 * d0 - d1; }
+    double at(double u) const {
+        return u == 1 ? g1 : ((cubic() * u + quadratic()) * u + d0) * u + g0;
+    }
+    std::array<double, 3> stops() const;
+};
+
+std::array<double, 3> SpanGap::stops() const {
+    const double a = cubic(), b = quadratic();
     std::array<double, 3> stops{1, 1, 1};
     std::size_t count = 0;
     auto add = [&](double u) {
@@ -53,16 +60,21 @@ std::optional<double> first_contact(double g0, double g1, double d0, double d1) 
         }
     }
     std::sort(stops.begin(), stops.end());
-    const auto gap = [&](double u) { return u == 1 ? g1 : ((a * u + b) * u + d0) * u + g0; };
+    return stops;
+}
+
+std::optional<double> first_contact(const SpanGap& gap) {
+    constexpr double tolerance = 1e-9; // vertical metres
+    if (gap.g0 <= tolerance) return 0.;
     double lo = 0;
-    for (double hi : stops) {
-        const double end_gap = gap(hi);
+    for (double hi : gap.stops()) {
+        const double end_gap = gap.at(hi);
         if (end_gap <= tolerance) {
             if (end_gap >= 0)
                 return hi;
             for (int i = 0; i < 54; ++i) {
                 const double mid = std::midpoint(lo, hi);
-                if (gap(mid) > 0)
+                if (gap.at(mid) > 0)
                     lo = mid;
                 else
                     hi = mid;
@@ -76,8 +88,8 @@ std::optional<double> first_contact(double g0, double g1, double d0, double d1) 
     return std::nullopt;
 }
 
-std::optional<HillContact> sweep_span(const HermiteSpline& spline, const ProfilePoint& left,
-                                      const ProfilePoint& right, glm::dvec3 from, glm::dvec3 to) {
+std::optional<SpanGap> span_gap(const HermiteSpline& spline, const ProfilePoint& left,
+                                const ProfilePoint& right, glm::dvec3 from, glm::dvec3 to) {
     double begin = 0, end = 1;
     if (!clip(from.x - left.x, to.x - left.x, begin, end) ||
         !clip(right.x - from.x, right.x - to.x, begin, end))
@@ -93,12 +105,21 @@ std::optional<HillContact> sweep_span(const HermiteSpline& spline, const Profile
     const auto p0 = spline.sample(x_at(t0)), p1 = spline.sample(x_at(t1));
     const double y0 = std::lerp(from.y, to.y, t0), y1 = std::lerp(from.y, to.y, t1);
     const double dx = p1.x - p0.x, dy = y1 - y0;
-    const auto u = first_contact(y0 - p0.y, y1 - p1.y, dy - dx * p0.slope, dy - dx * p1.slope);
-    if (!u)
-        return std::nullopt;
-    const double t = std::lerp(t0, t1, *u);
-    const auto p = spline.sample(x_at(t));
-    return HillContact{t, {p.x, p.y, z_at(t)}, normal_from_slope(p.slope)};
+    return SpanGap{t0, t1, y0 - p0.y, y1 - p1.y, dy - dx * p0.slope, dy - dx * p1.slope};
+}
+
+template<class Visit>
+void visit_gaps(const HermiteSpline& spline, glm::dvec3 from, glm::dvec3 to, Visit visit) {
+    for (int axis = 0; axis < 3; ++axis)
+        if (!std::isfinite(from[axis]) || !std::isfinite(to[axis]))
+            throw std::invalid_argument("Non-finite hill sweep");
+    const auto& points = spline.knots();
+    auto right = std::ranges::lower_bound(points, std::min(from.x, to.x), {}, &ProfilePoint::x);
+    if (right == points.begin()) ++right;
+    for (; right != points.end() && (right - 1)->x <= std::max(from.x, to.x); ++right) {
+        if (const auto gap = span_gap(spline, *(right - 1), *right, from, to))
+            visit(*gap);
+    }
 }
 } // namespace
 
@@ -111,17 +132,28 @@ double HillProfile::sample_height(double x) const { return ground(x).sample(x).y
 glm::dvec3 HillProfile::sample_normal(double x) const { return normal_from_slope(ground(x).sample(x).slope); }
 
 std::optional<HillContact> HermiteSpline::sweep_contact(glm::dvec3 from, glm::dvec3 to) const {
-    for (int axis = 0; axis < 3; ++axis)
-        if (!std::isfinite(from[axis]) || !std::isfinite(to[axis]))
-            throw std::invalid_argument("Non-finite hill sweep");
     std::optional<HillContact> earliest;
-    auto right = std::ranges::lower_bound(points_, std::min(from.x, to.x), {}, &ProfilePoint::x);
-    if (right == points_.begin()) ++right;
-    for (; right != points_.end() && (right - 1)->x <= std::max(from.x, to.x); ++right) {
-        auto hit = sweep_span(*this, *(right - 1), *right, from, to);
-        if (hit && (!earliest || hit->fraction < earliest->fraction)) earliest = hit;
-    }
+    visit_gaps(*this, from, to, [&](const SpanGap& gap) {
+        const auto u = first_contact(gap);
+        if (!u) return;
+        const double t = std::lerp(gap.t0, gap.t1, *u);
+        if (earliest && earliest->fraction <= t) return;
+        const auto p = sample(std::clamp(std::lerp(from.x, to.x, t), min_x(), max_x()));
+        earliest = HillContact{t, {p.x, p.y, std::lerp(from.z, to.z, t)}, normal_from_slope(p.slope)};
+    });
     return earliest;
+}
+
+double HermiteSpline::support_lift(glm::dvec3 from, glm::dvec3 to) const {
+    double lift = 0;
+    visit_gaps(*this, from, to, [&](const SpanGap& gap) {
+        lift = std::max(lift, -gap.g0);
+        for (double u : gap.stops()) {
+            lift = std::max(lift, -gap.at(u));
+            if (u == 1) break;
+        }
+    });
+    return lift;
 }
 
 std::optional<HillContact> HillProfile::sweep_contact(glm::dvec3 from, glm::dvec3 to) const {

@@ -1,5 +1,6 @@
 #include "ski_scene/hill_scene.hpp"
 #include "ski_scene/jumper.hpp"
+#include "ski_sim/physics/ski_rig.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <algorithm>
 #include <cmath>
@@ -383,12 +384,123 @@ TEST_CASE("Skin follows telemark and flight pitch", "[phys-05][phys-06]") {
     REQUIRE(std::abs((front+back)*.5f-12.f)<1e-5f);
     auto pose=[&](double pitch){
         return pose_jumper(model,JumpSnapshot{1,0,JumpState::Flight,{},{25,0,0},pitch,0,
-            {.extension=1,.bodyLean={.angle=pitch}}},false);
+            {.extension=1,.bodyLean={.angle=pitch},.flightBlend={.angle=1}}},false);
     };
     const auto forward=pose(-1),upright=pose(1);
     REQUIRE(forward.bones[LSki]==upright.bones[LSki]);
     REQUIRE(forward.bones[LBoot]==upright.bones[LBoot]);
     REQUIRE(joint_position(model,forward,Pelvis).y<joint_position(model,upright,Pelvis).y-.4f);
     REQUIRE(joint_position(model,forward,Head).x>joint_position(model,upright,Head).x+.6f);
+}
+
+TEST_CASE("Boot and ski share a rigid binding through flight, telemark and falls", "[anim-03]") {
+    const auto hill=ski::sim::hill::load_hill(SKI_ZAKOPANE_HILL);
+    for (bool prepare : {true,false}) {
+        JumpSimulation sim(hill,{.gateNumber=14});
+        ski::render::SceneData scene;
+        const auto gate=std::ranges::find(hill.gates,14,&ski::sim::hill::Gate::number);
+        const auto model=add_jumper(scene,SKI_JUMPER_MODEL,start_seat(sim.profile(),*gate),sim.snapshot());
+        std::vector<size_t> vertices;
+        for (size_t i=0;i<scene.skin.size();++i) {
+            const auto bone=scene.skin[i].joints[0];
+            if (bone==LSki || bone==RSki) vertices.push_back(i);
+        }
+        REQUIRE_FALSE(vertices.empty());
+        double lowest=1.;
+        for (int tick=1;tick<3400 && !sim.fall_settled() && sim.snapshot().state!=JumpState::Finished;++tick) {
+            const auto lead=sim.estimated_time_to_lip();
+            sim.advance_tick({.start=true,.telemark=prepare && tick>=1019,
+                              .takeoff=lead && *lead<=ideal_lead_seconds,.reverseTelemark=true});
+            const auto s=sim.interpolated(.5);
+            const auto skin=pose_jumper(model,s,false);
+            CAPTURE(tick,prepare);
+            for (unsigned first : {LThigh,RThigh}) {
+                const auto hip=joint_position(model,skin,first);
+                const auto knee=joint_position(model,skin,first+1);
+                const auto ankle=joint_position(model,skin,first+2);
+                REQUIRE(std::abs(glm::length(hip-knee)-.45f)<.0001f);
+                REQUIRE(std::abs(glm::length(knee-ankle)-.43f)<.0001f);
+                // Equal skin transforms preserve every boot-to-binding offset in the asset.
+                for (int col=0;col<4;++col)
+                    REQUIRE(glm::length(skin.bones[first+2][col]-skin.bones[first+3][col])<.0001f);
+            }
+            if (tick%8 && s.state!=JumpState::Landing && s.state!=JumpState::Fall) continue;
+            for (auto i : vertices) {
+                const auto bone=scene.skin[i].joints[0];
+                const auto point=skin.bones[bone]*glm::vec4(scene.athlete.vertices[i].position,1);
+                if (point.x<0 || point.x>sim.profile().outrun().max_x()) continue;
+                lowest=std::min(lowest,point.y-sim.profile().sample_height(point.x));
+            }
+        }
+        REQUIRE(sim.landing_result());
+        REQUIRE(sim.landing_result()->style==(prepare ? LandingStyle::Telemark : LandingStyle::Fall));
+        REQUIRE(lowest>=-.0001);
+        // The rectangular collision envelope includes the rounded tail and edges.
+        REQUIRE(lowest<(prepare ? .001 : .010));
+    }
+}
+
+TEST_CASE("Bracing opens both arms without separating the elbows", "[anim-06]") {
+    JumperModel rig{};
+    rig.inverse_bind.fill(glm::mat4(1));
+    float width = 0.f;
+    for (double blend : {0., .25, .50, .75, 1.}) {
+        JumperPose pose{.extension=.35, .footStagger=.30, .landingBlend=blend};
+        const auto skin=pose_jumper(rig,JumpSnapshot{0,0,JumpState::Flight,{},{},0,0,pose},false);
+        for (auto arm : {LArm,RArm}) {
+            const auto elbow=skin.bones[arm]*glm::vec4(0,-.8f*.29f,(arm==LArm ? -.6f : .6f)*.29f,1);
+            REQUIRE(glm::length(elbow-skin.bones[arm+1][3])<1e-5f);
+        }
+        const float span=skin.bones[RForearm][3].z-skin.bones[LForearm][3].z;
+        REQUIRE(span>width);
+        width=span;
+    }
+    REQUIRE(width>.90f);
+}
+
+TEST_CASE("Foot constraints keep a full extension and extreme stagger reachable", "[anim-03]") {
+    JumperModel rig{};
+    rig.inverse_bind.fill(glm::mat4(1));
+    for (double side : {-1.,1.}) {
+        JumperPose pose{.extension=1.,.skiSpread=2.,.footStagger=side*2.,
+                        .bodyLean={.angle=-1.},.flightBlend={.angle=1.}};
+        pose.skis[0].yaw.angle=2.;
+        pose.skis[1].yaw.angle=-2.;
+        const auto skin=pose_jumper(rig,JumpSnapshot{0,0,JumpState::Flight,{},{},0,0,pose},false);
+        REQUIRE(std::abs(skin.bones[RBoot][3].x-skin.bones[LBoot][3].x-side*max_stagger)<1e-5);
+        REQUIRE(std::abs(skin.bones[RBoot][0].z-std::sin(max_ski_spread))<1e-5);
+        const auto left_tail=skin.bones[LSki]*glm::vec4(-1.025f,0,.057f,1);
+        const auto right_tail=skin.bones[RSki]*glm::vec4(-1.025f,0,-.057f,1);
+        REQUIRE(right_tail.z-left_tail.z>=.01f);
+        REQUIRE(std::abs(skin.bones[RThigh][3].z-skin.bones[LThigh][3].z-.28f)<1e-5f);
+        for (unsigned first : {LThigh,RThigh}) {
+            const auto knee=skin.bones[first]*glm::vec4(0,-.45f,0,1);
+            const auto ankle=skin.bones[first+1]*glm::vec4(0,-.43f,0,1);
+            REQUIRE(glm::length(knee-skin.bones[first+1][3])<1e-5f);
+            REQUIRE(glm::length(ankle-skin.bones[first+2][3])<1e-5f);
+        }
+    }
+}
+
+TEST_CASE("Independent ski bones match collision frames and tilted ankles", "[anim-05]") {
+    JumperModel rig{};
+    rig.inverse_bind.fill(glm::mat4(1));
+    JumperPose pose{.extension=1., .skiPitch=-.3, .bank=.24, .footStagger=.3, .flightBlend={.angle=1.}};
+    pose.skis[0]={{-.20},{.40},{-.22}};
+    pose.skis[1]={{.15},{-.12},{.21}};
+    const SkiRig skis(pose);
+    const auto skin=pose_jumper(rig,JumpSnapshot{0,0,JumpState::Flight,{},{},0,0,pose},false);
+    for (double side : ski_sides) {
+        const auto first=side<0 ? LThigh : RThigh;
+        const auto& ski=skin.bones[first+3];
+        const auto& boot=skin.bones[first+2];
+        const auto ankle=skin.bones[first+1]*glm::vec4(0,-.43f,0,1);
+        REQUIRE(glm::length(ankle-boot[3])<1e-5f);
+        REQUIRE(glm::length(boot[3]-ski*glm::vec4(0,.09f,0,1))<1e-5f);
+        for (double station : ski_stations) {
+            const auto running=glm::vec3(ski*glm::vec4(float(station),-float(ski_pivot_height),0,1));
+            REQUIRE(glm::length(running-glm::vec3(skis.offset(side,station)))<1e-5f);
+        }
+    }
 }
 

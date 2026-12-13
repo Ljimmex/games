@@ -679,21 +679,23 @@ Przebudowa rozwija PHYS-01–07, CONTENT-03, RULE-03/06, AI-02 i REPLAY-01 bez t
 - [x] **ANIM-02 — Proceduralna poza i dynamika stawów** `P0` · *Zależy od: ANIM-01*
   - **Zakres:** Dodaj pełny stan docelowy i bieżący stawów, ograniczenia anatomiczne, prędkości kątowe oraz stabilny spring-damper. Każdą klatkę buduj od pozycji referencyjnej, bez narastających macierzy i bez klipów animacyjnych.
   - **DoD / testy:** Ograniczenia kątów i prędkości działają, kończyny zachowują długość, przejścia są płynne, a wynik jest niezależny od FPS.
-- [ ] **ANIM-03 — IK, wiązania i kontakt nart** `P0` · *Zależy od: ANIM-02*
+- [x] **ANIM-03 — IK, wiązania i kontakt nart** `P0` · *Zależy od: ANIM-02*
   - **Zakres:** Rozbuduj istniejącą analityczną Two-Bone IK o jawnie ustalone mocowania butów i nart, ograniczenia stóp oraz kontakt dziobu, środka i tyłu obu nart.
   - **DoD / testy:** Buty nie odrywają się od wiązań, narty nie przenikają zeskoku, swept collision zachowuje pomiar odległości i działa przy dużych prędkościach.
-- [ ] **ANIM-04 — Przejście do lotu i aktywne sterowanie ciałem** `P0` · *Zależy od: ANIM-02*
+- [x] **ANIM-04 — Przejście do lotu i aktywne sterowanie ciałem** `P0` · *Zależy od: ANIM-02*
   - **Zakres:** Rozdziel docelowe pochylenie ciała od orientacji nart; dodaj proceduralne wybicie, kładzenie się na narty, płynny styl V oraz ograniczenia rąk i głowy. Ruch myszy steruje stawami, a nie bezpośrednio całym rootem.
   - **DoD / testy:** Brak natychmiastowej idealnej pozy; korekty działają przez cały lot; wczesna/agresywna poza pogarsza warunki przez model fizyczny, nie sztuczną karę.
-- [ ] **ANIM-05 — Niezależne narty i rozbudowana aerodynamika** `P0` · *Zależy od: ANIM-04, PHYS-04*
+- [x] **ANIM-05 — Niezależne narty i rozbudowana aerodynamika** `P0` · *Zależy od: ANIM-04, PHYS-04*
   - **Zakres:** Dodaj osobny ograniczony stan pitch/yaw/roll obu nart, bezwładność, momenty i kąt natarcia względem lokalnego przepływu. Rozdziel wpływ ciała i nart bez podwójnego naliczania sił. Oscylacje wynikają z dynamiki, nie z sinusa czasu.
   - **DoD / testy:** Narty reagują na sterowanie i wiatr, zachowują stabilność liczbą, a błędy kształtują trajektorię przez siły i momenty. Parametry prototypowe są jawnie opisane jako niekalibrowane.
-- [ ] **ANIM-06 — Przygotowanie do lądowania i telemark** `P0` · *Zależy od: ANIM-03, ANIM-05, PHYS-05*
+- [x] **ANIM-06 — Przygotowanie do lądowania i telemark** `P0` · *Zależy od: ANIM-03, ANIM-05, PHYS-05*
   - **Zakres:** Przewiduj kontakt z profilu, prędkości i orientacji; płynnie przygotowuj tułów, nogi, ramiona i narty. Telemark oraz amortyzacja wynikają z IK i stanu fizycznego, nie wyłącznie z przycisku.
   - **DoD / testy:** Za wczesne i za późne przygotowanie ma konsekwencje fizyczne; telemark, lądowanie równoległe, upadek i `fall_line_status()` pozostają zgodne z zasadami gry.
-- [ ] **ANIM-07 — Pogoda, trudność, AI i powtórki** `P1` · *Zależy od: ANIM-06, RULE-03, AI-02, REPLAY-01*
+- [x] **ANIM-07 — Pogoda, trudność, AI i powtórki** `P1` · *Zależy od: ANIM-06, RULE-03, AI-02, REPLAY-01*
   - **Zakres:** Zasil fizykę płynnym deterministycznym `WindField`; dodaj Arcade/Simulation/Hardcore jako kontrolery, nie ukryte premie do siły. AI używa tych samych wejść i ograniczeń, a powtórka zachowuje seed, wersję i stan.
   - **DoD / testy:** Pogoda jest powtarzalna, rekompensata nie zmienia trajektorii, AI nie omija fizyki, powtórka nie losuje nowych turbulencji, a tryby mają rozróżnialne rekordy.
-- [ ] **ANIM-08 — Debug HUD, konfiguracja i końcowa walidacja** `P1` · *Zależy od: ANIM-02–07*
+  - **Wynik:** [Sterowanie, wiatr i zapis CBOR](docs/physics/procedural-animation.md#anim-07--pogoda-trudność-ai-i-powtórki). Gra i CLI obsługują te same kontrolery oraz pliki powtórek.
+- [x] **ANIM-08 — Debug HUD, konfiguracja i końcowa walidacja** `P1` · *Zależy od: ANIM-02–07*
   - **Zakres:** Dodaj diagnostykę pozy, przepływu, momentów i kontaktu, wersjonowane profile fizyki oraz reset konfiguracji. Renderer Vulkan wyłącznie prezentuje wynik symulacji.
   - **DoD / testy:** Przechodzą testy jednostkowe, integracyjne i wizualne na skoczniach normalnych, dużych i mamucich przy 30/60/144/240 FPS; brak błędów Vulkan Validation Layers i aktywnych alokacji VMA po zamknięciu.
+  - **Wynik:** [HUD, profile i końcowa macierz](docs/physics/procedural-animation.md#anim-08--debug-hud-konfiguracja-i-końcowa-walidacja). CTest 3/3, 12/12 przebiegów bez i z `-Capture`, identyczne hashe CBOR przy czterech FPS oraz 0 błędów Vulkan i alokacji VMA.

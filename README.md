@@ -155,7 +155,7 @@ Spacja zwalnia belkę. Puść ją i naciśnij ponownie przed krawędzią progu, 
 
 ### PHYS-04 — lot aerodynamiczny
 
-W locie z kamerą boczną **W/S** opuszcza lub unosi dzioby nart, a **A/D** przechyla skoczka. **Q/E** zwęża lub poszerza układ V. W konsoli ostatni argument określa wiatr w m/s. Wartość dodatnia oznacza wiatr pod narty, ujemna wiatr w plecy.
+W locie ruch myszy i **W/S** zmieniają pochylenie ciała, a **A/D** przechyla skoczka na boki. Każda narta niezależnie reaguje na balans i wiatr. Otwarcie V i zmiany kątów mają bezwładność. **Q/E** zwęża lub poszerza układ V. W konsoli ostatni argument określa wiatr w m/s. Wartość dodatnia oznacza wiatr pod narty, ujemna wiatr w plecy.
 
 ```powershell
 .\build\headless-debug\tools\ski_jump_cli.exe .\data\hills\zakopane.json 120 18 14 ideal 3
@@ -165,7 +165,9 @@ W locie z kamerą boczną **W/S** opuszcza lub unosi dzioby nart, a **A/D** prze
 
 ### PHYS-05 — lądowanie i wybieg
 
-Naciśnij **T** lub wschodni przycisk pada **co najmniej 80 ms przed kontaktem** ze śniegiem, aby przygotować telemark. Oba przyciski myszy przygotowują lądowanie obunóż. Brak przygotowania, zbyt twardy kontakt, duży błąd pochylenia nart lub nadmierny przechył powoduje upadek. Wynik w tytule okna pokazuje odległość z chwili lądowania, zaokrągloną w dół do 0,5 m. Kontakt jest sprawdzany na przodzie i tyle obu nart. Skoczek pochyla się przy impulsie, a upadek przechodzi przez przewrót i przewinięcie do zatrzymania zamiast zatrzymywać się w jednej klatce. Skoczek jedzie dalej aż do zatrzymania na wybiegu. [Kryteria i przykład skoku](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
+Przygotuj telemark jednym przyciskiem myszy, klawiszem **T** lub wschodnim przyciskiem pada. Oba przyciski myszy wybierają lądowanie obunóż. Zacznij **co najmniej 80 ms przed kontaktem** ze śniegiem. Przy szerokim V daj nartom więcej czasu na zamknięcie. Zbyt wczesne wyprostowanie zwiększa opór i może skrócić skok.
+
+Skoczek dostosowuje pozycję do przewidywanego nachylenia zeskoku i prędkości uderzenia. O powodzeniu decydują też ustawienie obu nart, wysunięcie stopy i zapas ugięcia nóg. Symulacja sprawdza dziób, środek, okolice wiązania i tył obu nart. Przy pierwszym kontakcie mierzy odległość od środka między wiązaniami i zaokrągla wynik w dół do 0,5 m. [Kryteria i przykład skoku](docs/physics/jump-simulation.md#landing-and-outrun-phys-05).
 
 ### PHYS-06 — sterowanie myszą, kamery i wykresy
 
@@ -177,12 +179,42 @@ Naciśnij **T** lub wschodni przycisk pada **co najmniej 80 ms przed kontaktem**
 | Sylwetka w locie | Ruch myszy w górę (od siebie) pochyla tułów i nogi ku nartom. Ruch w dół (do siebie) prostuje skoczka. W/S koryguje pochylenie, A/D balans. |
 | Lądowanie | Kliknij LPM lub PPM przed kontaktem, aby wybrać nogę do telemarku. Wciśnij oba jednocześnie, aby lądować obunóż. |
 | Kamery | **1** boczna, **2** śledząca, **3** z belki, **4** TV, **5** swobodna. **C** przełącza kolejno. W kamerze swobodnej mysz steruje widokiem, a Spacja i T obsługują skok. |
-| Analiza i powtórzenie | **F3** pokazuje wykresy prędkości, wysokości nad profilem, kąta natarcia oraz siły nośnej i oporu. **R** ustawia skoczka na belce i czyści wykresy. |
+| Analiza i powtórzenie | **F3** pokazuje wykresy prędkości, wysokości nad profilem, kąta natarcia lewej i prawej narty oraz łącznej siły nośnej i oporu. **R** ustawia skoczka na belce i czyści wykresy. |
 | Następny skok | Po `Finished` lub `Fall` kliknij **LPM/PPM**, naciśnij **Spację** albo **R**. Nowa próba zaczyna się z czystym inputem na belce. |
 
 Skoczek to jeden animowany model GLB z kościami (`data/models/jumper.glb`) zamiast klockowatych segmentów: kombinezon, wiązania, buty, rękawice oraz kask z goglami, z zachowaną długością nart i telemarkiem. Start na Wielkiej Krokwi odbywa się z belki 13 na tarasie schodkowym z numerami, ceramicznymi rowkami i zielonymi panelami; belka jest za sylwetką, a krawędź najazdu i elementy tarasu nie wystają ponad tor. Zobacz [zawodnika przy belce](docs/graphics/final-gate.jpg), [postawę w locie](docs/graphics/final-flight.jpg) i [całą skocznię](docs/graphics/final-venue.jpg).
 
 Przy bardzo wczesnym odbiciu skoczek odrywa się od torów w miejscu naciśnięcia. Ponowny kontakt z rozbiegiem oznacza upadek. W ostatnich 240 ms przed progiem naciśnięcie rozpoczyna wyprost do wybicia na krawędzi. W trybie łatwym po zakończeniu próby zobaczysz, o ile przyspieszyć lub opóźnić następne wybicie. [Opis symulacji i telemetrii](docs/physics/jump-simulation.md#jump-controls-cameras-and-telemetry-phys-06).
+
+### ANIM-07 — pogoda, trudność, AI i powtórki
+
+Pierwsze polecenie uruchamia skok AI w Zakopanem. Po zatrzymaniu zawodnika zamknij okno i uruchom drugie polecenie, aby obejrzeć nagranie. Pomiń `--ai`, aby samodzielnie sterować skoczkiem.
+
+```powershell
+$game = '.\build\windows-release\app\skoki_app.exe'
+& $game data/hills/zakopane.json --mode simulation --ai --seed 42 --gust 1.5 --turbulence 0.4 --record build/skok.cbor --debug-graphs
+& $game data/hills/zakopane.json --replay build/skok.cbor
+```
+
+| Tryb | Pomoc w locie |
+|---|---|
+| `--mode arcade` lub `--easy` | Podpowiedź wybicia, stabilizacja, przymykanie V i próba lądowania obunóż, jeśli gracz nie wybrał pozy |
+| `--mode simulation` | Lekka korekta balansu i czułości pochylenia, ręczne lądowanie |
+| `--mode hardcore` lub `--hard` | Pełna kontrola bez automatycznych korekt i podpowiedzi |
+
+Wiatr bazowy pod narty ustawisz przez `--headwind`, podmuchy przez `--gust`, a turbulencję przez `--turbulence`. Wszystkie trzy wartości podajesz w m/s. Domyślnie wynoszą zero. **F3** pokazuje wiatr lokalny, średnią z czujników i szacowaną rekompensatę punktową. Parametry AI `--skill` i `--pressure` przyjmują wartości od 0 do 1.
+
+Każda ukończona próba z `--record` zastępuje poprzedni zapis we wskazanym pliku. Podczas powtórki **R** odtwarza skok od początku, a **1–5** zmienia kamerę. [Szczegóły modelu i testów](docs/physics/procedural-animation.md#anim-07--pogoda-trudność-ai-i-powtórki).
+
+### ANIM-08 — debug HUD i walidacja
+
+**F3** pokazuje pełną telemetrię pozy, przepływu, momentów i kontaktu. `--physics data/physics/standard.json` wybiera wersjonowany profil, **F5** go przeładowuje, a **F6** przywraca ustawienia wbudowane. Pełna macierz trzech typów skoczni i czterech FPS, z kontrolą powtórek, Vulkan i VMA:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/validate_animation.ps1 -Capture
+```
+
+[Wynik końcowej walidacji i hashe CBOR](docs/physics/procedural-animation.md#anim-08--debug-hud-konfiguracja-i-końcowa-walidacja).
 
 ### VK-06 — test aktualizacji pasów
 

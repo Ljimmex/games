@@ -30,6 +30,8 @@ struct DistanceCrossSection {
 class HermiteSpline {
 public:
     [[nodiscard]] std::optional<HillContact> sweep_contact(glm::dvec3 from, glm::dvec3 to) const;
+    // Minimum vertical translation that clears the whole segment, in metres.
+    [[nodiscard]] double support_lift(glm::dvec3 from, glm::dvec3 to) const;
     // x is in metres. Queries outside the closed domain throw std::out_of_range.
     [[nodiscard]] ProfilePoint sample(double x) const;
     [[nodiscard]] double angle_radians(double x) const;

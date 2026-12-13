@@ -1,0 +1,45 @@
+{
+  "id": "validation-normal",
+  "homologationId": "fictional-test-only",
+  "revision": "1",
+  "license": "CC0-1.0",
+  "source": "Synthetic normal hill for animation and rendering tests. No sporting calibration.",
+  "reference": {
+    "approximateGeometry": true,
+    "fallLineX": 138,
+    "measurementRangeMeters": null
+  },
+  "k": 90,
+  "hs": 100,
+  "basePoints": 60,
+  "pointsPerMeter": 2,
+  "gateFactor": 7,
+  "headFactor": 10,
+  "tailFactor": 14,
+  "inrun": [
+    { "x": -65, "y": 34, "width": 3.2, "slope": -0.66 },
+    { "x": -29.25, "y": 10.405, "width": 3.2, "slope": -0.66 },
+    { "x": -6, "y": 1.14, "width": 3.2, "slope": -0.19 },
+    { "x": 0, "y": 0, "width": 3.2, "slope": -0.19 }
+  ],
+  "landing": [
+    { "x": 0, "y": -2.7, "width": 12, "slope": -0.11 },
+    { "x": 77.4, "y": -44, "width": 20, "slope": -0.68 },
+    { "x": 86, "y": -49.5, "width": 22, "slope": -0.6 },
+    { "x": 138, "y": -65.1, "width": 24, "slope": 0 }
+  ],
+  "outrun": [
+    { "x": 138, "y": -65.1, "width": 24, "slope": 0 },
+    { "x": 209, "y": -62.1, "width": 24, "slope": 0.05 }
+  ],
+  "gates": [
+    { "number": 1, "sInrunMeters": 6 },
+    { "number": 2, "sInrunMeters": 3 }
+  ],
+  "windZones": [],
+  "measuredMarkers": [
+    { "x": 0, "distanceMeters": 0 },
+    { "x": 77.4, "distanceMeters": 90 },
+    { "x": 86, "distanceMeters": 100 }
+  ]
+}

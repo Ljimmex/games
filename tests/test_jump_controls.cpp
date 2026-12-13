@@ -163,12 +163,45 @@ TEST_CASE("A single landing button chooses the leading boot and a chord lands pa
     else REQUIRE(jump.snapshot().pose.footStagger * (left ? 1 : -1) > 0);
 }
 
+TEST_CASE("Mouse lean drives joints without aiming skis during landing preparation", "[anim-04]") {
+    JumpSimulation neutral(ski::sim::hill::load_hill(SKI_TEST_HILL));
+    for (int tick=0; tick<1500 && neutral.snapshot().state!=JumpState::Flight; ++tick)
+        neutral.advance_tick({.start=true});
+    REQUIRE(neutral.snapshot().state==JumpState::Flight);
+    auto active=neutral;
+    JumpControls controls;
+    controls.motion(125);
+    controls.telemark();
+    for (int i=0; i<30; ++i) {
+        neutral.advance_tick({.telemark=true});
+        active.advance_tick(controls.consume(active.snapshot().state, {}));
+        const auto& pose=active.snapshot().pose;
+        REQUIRE(pose.bodyLean.angle>neutral.snapshot().pose.bodyLean.angle);
+        REQUIRE(pose.bodyLean.angularVelocity<=3.5);
+        REQUIRE(std::abs(pose.neck.angle)<=.45);
+        REQUIRE(std::abs(pose.arm.angle)<=.7);
+        REQUIRE(std::abs(pose.skiPitch-neutral.snapshot().pose.skiPitch)<.001);
+    }
+    REQUIRE(active.snapshot().pose.hip.angle>0);
+    REQUIRE(active.snapshot().pose.neck.angle<0);
+    REQUIRE(active.snapshot().pose.arm.angle>neutral.snapshot().pose.arm.angle);
+}
+
 TEST_CASE("Landing clicks do not rescue a jumper with unsafe pitch or bank", "[phys-06]") {
     const auto hill = ski::sim::hill::load_hill(SKI_TEST_HILL);
     for (bool parallel : {false, true}) {
         for (bool bank : {false, true}) {
             CAPTURE(parallel, bank);
-            JumpSimulation jump(hill);
+            auto profile = hill;
+            if (!bank) {
+                // A slow approach to a steep upturn under the tips creates a
+                // real pitch mismatch while the bindings are still over flat snow.
+                profile.inrun = {{-1, .25, 4, -.25}, {0, 0, 4, -.25}};
+                profile.gates = {{1, .75}};
+                profile.landing = {{0,-2,8,0}, {1.38,-2,8,0}, {1.5,-1.94,8,1},
+                                   {3,-.44,8,1}, profile.outrun.front()};
+            }
+            JumpSimulation jump(profile);
             JumpControls controls;
             controls.start_or_jump(JumpState::OnGate);
             for (int tick = 0; tick < 2000 && jump.snapshot().state != JumpState::Flight; ++tick)
@@ -178,7 +211,6 @@ TEST_CASE("Landing clicks do not rescue a jumper with unsafe pitch or bank", "[p
             if (parallel) controls.button(false, true, 1, JumpState::Flight);
             ski::platform::InputState keys{};
             keys.key_d = bank;
-            if (!bank) controls.motion(125);
             for (int tick = 0; tick < 2000 && !jump.landing_result(); ++tick)
                 jump.advance_tick(controls.consume(jump.snapshot().state, keys));
             REQUIRE(jump.landing_result().has_value());

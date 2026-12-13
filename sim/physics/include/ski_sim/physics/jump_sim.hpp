@@ -3,11 +3,15 @@
 #include "ski_sim/hill/hill_profile.hpp"
 #include "ski_sim/physics/aerodynamics.hpp"
 #include "ski_sim/physics/joint_dynamics.hpp"
+#include "ski_sim/physics/wind.hpp"
 
 #include <glm/vec3.hpp>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -51,6 +55,7 @@ struct TickInput {
     std::uint64_t tick = 0;
     JumpState state = JumpState::OnGate;
     JumpInput input;
+    std::optional<WindSample> wind{};
 };
 
 enum class JumpEventType { Enter, Exit };
@@ -60,26 +65,48 @@ struct JumpStateEvent {
     JumpEventType type = JumpEventType::Enter;
     JumpState from = JumpState::OnGate;
     JumpState to = JumpState::OnGate;
+    bool operator==(const JumpStateEvent&) const = default;
+};
+
+// Rotations relative to the binding frame. Yaw opens the left ski toward
+// negative Z and the right toward positive Z. Units are radians and rad/s.
+struct SkiState {
+    JointState pitch{}, yaw{}, roll{};
 };
 
 struct JumperPose {
     double extension{}; // 0 = crouch, 1 = extended
-    double skiPitch{};  // radians about the lateral axis (positive tips up)
-    double skiSpread{}; // half-angle of the V in radians
-    double bank{}; // lateral roll about the ski chord in radians
+    double skiPitch{};  // binding frame pitch (positive tips up)
+    double skiSpread{}; // commanded V half-angle in radians
+    double bank{}; // binding frame roll in radians
     double footStagger{}; // fore-aft distance between boots in metres
     double fallProgress{}; // 0 = just fallen, 1 = settled on the snow
-    double impactCompression{}; // normalized knee/hip absorption remaining
+    double impactCompression{}; // current stroke as a fraction of maximum travel
     JointState bodyLean{}; // normalized player-controlled lean, not a direct root rotation
     JointState hip{}; // radians about the local lateral axis
     JointState knee{}; // radians of flexion shared by the two existing shin chains
     JointState neck{}; // radians of compensated head pitch
     JointState arm{}; // radians for the existing upper-arm chains
+    JointState flightBlend{}; // 0 = takeoff stance, 1 = laid out over skis
+    double skiYaw{}; // heading in the horizontal plane
+    double supportLift{}; // vertical clearance outside the scoring reference
+    std::array<SkiState, 2> skis{}; // left, right
+    double landingBlend{}; // 0 = free flight, 1 = braced for contact
+    double legReserve{}; // extra extension in metres for the predicted impact
 };
+
+[[nodiscard]] double torso_angle(const JumperPose& pose) noexcept;
 
 enum class LandingStyle { Telemark, Parallel, Fall };
 [[nodiscard]] std::string_view landing_name(LandingStyle style) noexcept;
 enum class FallLineStatus { Unverified, BeforeOrOn, Passed };
+
+struct LandingPrediction {
+    double seconds; // relative to the current snapshot
+    glm::dvec3 contactPosition, normal;
+    double normalSpeedMps;
+    std::size_t ski;
+};
 
 struct LandingResult {
     LandingStyle style;
@@ -92,6 +119,13 @@ struct LandingResult {
     std::optional<double> rawDistanceMeters;
     std::optional<double> distanceMeters;
     std::optional<bool> inMeasurementRange; // Empty if distance or official coverage is unknown.
+    double ankleLeadMeters{}; // right minus left, along the slope
+    double availableTravelMeters{};
+    double requiredTravelMeters{};
+    double maxOpeningRadians{};
+    std::size_t contactSki{};
+    double stationMeters{}; // distance from binding, positive toward tip
+    double edgeMeters{};
 };
 
 inline constexpr double ideal_lead_seconds = 0.12;
@@ -121,7 +155,13 @@ struct JumpConfig {
     std::uint32_t outrunTicks = 240; // nominal braking duration
     double takeoffSkill = 70.0; // 0..100
     glm::dvec3 windMps{0}; // downhill, up, across the hill
+    Weather weather{};
+    AeroSettings aero{};
+    std::string profileId = "standard";
+    std::uint32_t profileRevision = 1;
 };
+
+struct SkiContact;
 
 class JumpSimulation {
 public:
@@ -139,6 +179,10 @@ public:
     [[nodiscard]] bool show_takeoff_cue(bool easy) const noexcept;
     [[nodiscard]] const std::optional<TakeoffResult>& takeoff_result() const noexcept { return takeoff_result_; }
     [[nodiscard]] const FlightLoads& last_flight_loads() const noexcept { return flight_loads_; }
+    [[nodiscard]] const WindMeasurement& wind_measurement() const noexcept { return measurement_; }
+    [[nodiscard]] glm::dvec3 local_wind() const noexcept { return local_wind_; }
+    [[nodiscard]] const std::optional<LandingPrediction>& predicted_landing() const noexcept { return prediction_; }
+    [[nodiscard]] bool preparing_landing() const noexcept { return landing_press_time_.has_value(); }
     [[nodiscard]] const std::optional<LandingResult>& landing_result() const noexcept { return landing_result_; }
     [[nodiscard]] FallLineStatus fall_line_status() const noexcept { return fall_line_status_; }
     [[nodiscard]] bool fall_settled() const noexcept { return fall_settled_; }
@@ -147,8 +191,17 @@ public:
     [[nodiscard]] const std::vector<JumpStateEvent>& events() const noexcept { return events_; }
 
 private:
+    friend class JumpRun;
+    [[nodiscard]] std::uint32_t frame_steps(double frame_time);
+    [[nodiscard]] JumpSnapshot interpolate_samples(const JumpSnapshot& a, const JumpSnapshot& b,
+                                                    double alpha) const noexcept;
+    void advance_tick_impl(const JumpInput& input, std::optional<WindSample> recorded);
     hill::HillProfile profile_;
     JumpConfig config_;
+    WindField wind_field_;
+    WindMeasurement measurement_;
+    glm::dvec3 local_wind_{0};
+    bool replaying_ = false;
     double inrun_s_ = 0.0;
     double inrun_speed_ = 0.0;
     std::optional<double> lip_speed_kmh_;
@@ -166,6 +219,8 @@ private:
     bool reverse_telemark_ = false;
     bool parallel_landing_ = false;
     std::optional<double> landing_press_time_;
+    std::optional<LandingPrediction> prediction_;
+    double impact_age_ = 0.;
     std::optional<LandingResult> landing_result_;
     std::optional<double> fall_line_x_;
     std::optional<hill::MeasurementRange> measurement_range_;
@@ -187,20 +242,13 @@ private:
 
     void transition(JumpState next);
     void publish_snapshot();
-    void update_pose();
+    void update_pose(double dt);
     void advance_inrun();
     void apply_takeoff(double slope, double quality, std::optional<double> timing_error);
     void advance_flight(double dt);
-    void touch_down(const hill::HillContact& contact, double time, glm::dvec3 contact_offset);
+    void touch_down(const SkiContact& hit, double time);
     void advance_ground(double dt);
     void advance_fall(double dt);
-    struct SkiContact {
-        hill::HillContact hit;
-        glm::dvec3 center_offset;
-    };
-    [[nodiscard]] std::optional<SkiContact> ski_contact(
-        glm::dvec3 from, glm::dvec3 to, const JumperPose& from_pose,
-        const JumperPose& to_pose) const;
 };
 
 } // namespace ski::sim::physics
